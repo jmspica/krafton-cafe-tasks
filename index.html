@@ -72,7 +72,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f5f5f5;color:#222;font-si
 .btn-secondary:hover{background:#f5f5f5}
 .btn-danger{background:#fff0f0;color:#dc2626;border:1px solid #fecaca}
 .btn-danger:hover{background:#fee2e2}
-.btn-sm{padding:4px 9px;font-size:11px}
+.btn-sm{padding:4px 9px;font-size:11px;height:26px;display:inline-flex;align-items:center;justify-content:center}
 
 /* ── 테이블 ── */
 .tbl-card{background:#fff;border:1px solid #dde3ea;border-radius:8px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.05)}
@@ -564,17 +564,18 @@ tbody td.code{font-family:monospace;font-size:12px;color:#666;text-align:center}
 
 /* ── 사전품의 체크 셀 ── */
 .sanpum-btn {
-  width:26px; height:26px; border-radius:50%;
-  border:1.5px solid #dde3ea; background:#fff;
-  cursor:pointer; font-size:13px; display:flex;
-  align-items:center; justify-content:center;
-  transition:all .15s; margin:0 auto;
+  width:auto; min-width:32px; height:26px; border-radius:6px;
+  border:1px solid #dde3ea; background:#fff;
+  cursor:pointer; font-size:12px; display:inline-flex;
+  align-items:center; justify-content:center; gap:2px;
+  padding:0 6px; transition:all .15s;
 }
+.sanpum-btn:hover { background:#f0f4f8; }
 /* off = 기본(완료), on = 품의 필요 */
-.sanpum-btn.off { background:#f0fdf4; border-color:#86efac; }
-.sanpum-btn.on  { background:#fef3c7; border-color:#f59e0b; }
-.sanpum-btn.off::after { content:"✅"; font-size:12px; }
-.sanpum-btn.on::after  { content:"📋"; font-size:12px; }
+.sanpum-btn.off { background:#fff; border-color:#dde3ea; color:#94a3b8; }
+.sanpum-btn.on  { background:#fef3c7; border-color:#f5c451; color:#92400e; }
+.sanpum-btn.off::after { content:"완료"; font-size:10px; font-weight:600; }
+.sanpum-btn.on::after  { content:"필요"; font-size:10px; font-weight:600; }
 
 
 /* ── 드래그 핸들 ── */
@@ -747,7 +748,8 @@ tr.sort-active { background:#fffbeb !important; }
 /* ── 첨부파일 버튼/모달 ── */
 .attach-btn {
   position:relative; border:1px solid #dde3ea; border-radius:6px;
-  background:#fff; padding:4px 8px; font-size:13px; cursor:pointer;
+  background:#fff; padding:0 8px; font-size:13px; cursor:pointer;
+  height:26px; display:inline-flex; align-items:center; justify-content:center;
   transition:all .15s;
 }
 .attach-btn:hover { background:#f0f4f8; }
@@ -1206,17 +1208,18 @@ tr.sort-active { background:#fffbeb !important; }
 
 /* ── 사전품의 체크 셀 ── */
 .sanpum-btn {
-  width:26px; height:26px; border-radius:50%;
-  border:1.5px solid #dde3ea; background:#fff;
-  cursor:pointer; font-size:13px; display:flex;
-  align-items:center; justify-content:center;
-  transition:all .15s; margin:0 auto;
+  width:auto; min-width:32px; height:26px; border-radius:6px;
+  border:1px solid #dde3ea; background:#fff;
+  cursor:pointer; font-size:12px; display:inline-flex;
+  align-items:center; justify-content:center; gap:2px;
+  padding:0 6px; transition:all .15s;
 }
+.sanpum-btn:hover { background:#f0f4f8; }
 /* off = 기본(완료), on = 품의 필요 */
-.sanpum-btn.off { background:#f0fdf4; border-color:#86efac; }
-.sanpum-btn.on  { background:#fef3c7; border-color:#f59e0b; }
-.sanpum-btn.off::after { content:"✅"; font-size:12px; }
-.sanpum-btn.on::after  { content:"📋"; font-size:12px; }
+.sanpum-btn.off { background:#fff; border-color:#dde3ea; color:#94a3b8; }
+.sanpum-btn.on  { background:#fef3c7; border-color:#f5c451; color:#92400e; }
+.sanpum-btn.off::after { content:"완료"; font-size:10px; font-weight:600; }
+.sanpum-btn.on::after  { content:"필요"; font-size:10px; font-weight:600; }
 
 
 /* ── 드래그 핸들 ── */
@@ -1382,7 +1385,8 @@ tr.sort-active { background:#fffbeb !important; }
 /* ── 첨부파일 버튼/모달 ── */
 .attach-btn {
   position:relative; border:1px solid #dde3ea; border-radius:6px;
-  background:#fff; padding:4px 8px; font-size:13px; cursor:pointer;
+  background:#fff; padding:0 8px; font-size:13px; cursor:pointer;
+  height:26px; display:inline-flex; align-items:center; justify-content:center;
   transition:all .15s;
 }
 .attach-btn:hover { background:#f0f4f8; }
@@ -4130,7 +4134,7 @@ function renderLedgerTable() {
   };
 
   const sectionHeader = (title, count, color) => `<tr class="ltbl-section">
-    <td colspan="13" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
+    <td colspan="15" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
       ${title} <span style="font-weight:400;color:#888;font-size:11px">(${count}건)</span>
     </td>
   </tr>`;
@@ -4141,10 +4145,10 @@ function renderLedgerTable() {
     const st = arr.reduce((s,r)=>s+(r.total||0),0);
     return `<tr class="ltbl-subtotal">
       <td colspan="3" style="text-align:right;font-weight:700;color:#555;font-size:12px">${label} 소계</td>
-      <td class="lnum" style="font-weight:700">${Math.round(sa).toLocaleString()}</td>
-      <td class="lnum" style="font-weight:700;color:#888">${Math.round(sv).toLocaleString()}</td>
       <td class="lnum" style="font-weight:700;color:#1a3a5c">${Math.round(st).toLocaleString()}</td>
-      <td colspan="7"></td>
+      <td class="lnum" style="font-weight:700;color:#888">${Math.round(sv).toLocaleString()}</td>
+      <td class="lnum" style="font-weight:700">${Math.round(sa).toLocaleString()}</td>
+      <td colspan="9"></td>
     </tr>`;
   };
 
@@ -4172,10 +4176,10 @@ function renderLedgerTable() {
   sumRow.className = 'ltbl-sum';
   sumRow.innerHTML = `
     <td colspan="3" style="text-align:right;font-weight:700;color:#333">전체 ${data.length}건 합계</td>
-    <td class="lsum-val">₩ ${Math.round(sumAmt).toLocaleString()}</td>
-    <td class="lsum-val" style="color:#888">₩ ${Math.round(sumVat).toLocaleString()}</td>
     <td class="lsum-val">₩ ${Math.round(sumTotal).toLocaleString()}</td>
-    <td colspan="7"></td>`;
+    <td class="lsum-val" style="color:#888">₩ ${Math.round(sumVat).toLocaleString()}</td>
+    <td class="lsum-val">₩ ${Math.round(sumAmt).toLocaleString()}</td>
+    <td colspan="9"></td>`;
   tbody.appendChild(sumRow);
 }
 
