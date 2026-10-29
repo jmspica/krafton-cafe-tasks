@@ -834,6 +834,16 @@ thead th.sortable.sorted{background:#dbeafe;color:#1a3a5c}
 .colsort-menu button:hover{background:#f0f4f8}
 .colsort-menu button.active{background:#dbeafe;color:#1a3a5c;font-weight:700}
 .colsort-menu .cs-title{padding:5px 10px 4px;font-size:11px;color:#888;border-bottom:1px solid #eef1f4;margin-bottom:3px}
+
+/* ── 비과세 ── */
+.lf-vat-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fg .taxfree-chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;font-weight:700;color:#0f766e;text-transform:none;letter-spacing:0;user-select:none}
+.fg .taxfree-chk input{width:13px;height:13px;padding:0;margin:0;cursor:pointer;accent-color:#0f766e}
+.taxfree-badge{display:inline-block;padding:1px 6px;border-radius:4px;background:#ccfbf1;color:#0f766e;font-size:10px;font-weight:700;font-family:'Noto Sans KR',sans-serif}
+
+/* ── 정렬 초기화 버튼 ── */
+.filter-reset.sort-reset:hover{background:#dbeafe;color:#1a3a5c;border-color:#bfdbfe}
+.filter-reset.sort-reset.on{background:#dbeafe;color:#1a3a5c;border-color:#93c5fd;font-weight:700}
 </style>
 
 <!-- 추가 CSS -->
@@ -1651,6 +1661,7 @@ tr.sort-active { background:#fffbeb !important; }
         <label>품목</label>
         <input type="text" class="filter-input" id="flt_item" placeholder="품목명 검색" oninput="applyFilter()">
         <button class="filter-reset" onclick="resetFilter()">✕ 초기화</button>
+        <button class="filter-reset sort-reset" id="purchaseSortResetBtn" onclick="resetPurchaseSort()" title="컬럼 정렬과 드래그로 바꾼 순서를 모두 지우고 원래 규칙(분류 → 브랜드 → 날짜)대로 되돌립니다">↺ 정렬 초기화</button>
         <span class="filter-cnt" id="filterCnt" style="display:none"></span>
       </div>
       <div class="tbl-wrap">
@@ -1859,7 +1870,8 @@ tr.sort-active { background:#fffbeb !important; }
           <div class="fg"><label>금액 (자동)</label>
             <input type="text" id="lf_amt_disp" placeholder="자동계산" readonly style="background:#f8f9fb;color:#555">
             <input type="hidden" id="lf_amt"></div>
-          <div class="fg"><label>부가세 (자동)</label>
+          <div class="fg"><div class="lf-vat-head"><label>부가세 (자동)</label>
+              <label class="taxfree-chk" title="과일(무화과 등)처럼 부가세가 없는 품목이면 체크"><input type="checkbox" id="lf_taxfree" onchange="lCalcFromTotal()">비과세</label></div>
             <input type="text" id="lf_vat_disp" placeholder="자동계산" readonly style="background:#f8f9fb;color:#555">
             <input type="hidden" id="lf_vat"></div>
           <div class="fg"><label>구분 (자동)</label>
@@ -2457,6 +2469,21 @@ function applyColSort(arr){
   }).map(x=>x[0]);
 }
 
+
+// 정렬 완전 초기화: 컬럼 정렬 + 드래그 수동 순서 모두 제거 → 기본 규칙(분류→브랜드→날짜)
+async function resetPurchaseSort(){
+  closeColSortMenu();
+  purchaseColSort={key:null,dir:'asc'};
+  try{localStorage.removeItem('kc_purchase_colsort_v1');}catch(e){}
+  const hadManual=!!purchaseManualOrder;
+  purchaseManualOrder=null;
+  if(hadManual){
+    try{ await set(ref(db, `manualOrder/purchase/${YEAR}/${CM}`), null); }catch(e){ console.warn('수동 순서 초기화 실패:', e); }
+  }
+  renderTable();
+  toast('원래 규칙(분류 → 브랜드 → 날짜)대로 정렬을 초기화했습니다.','ok');
+}
+
 function sortedApplyColSort(arr){const s=applyColSort(arr);arr.splice(0,arr.length,...s);}
 
 function setColSort(key,dir){
@@ -2468,6 +2495,8 @@ function setColSort(key,dir){
 }
 
 function updateColSortIndicators(){
+  const rb=document.getElementById('purchaseSortResetBtn');
+  if(rb) rb.classList.toggle('on', !!purchaseColSort.key);
   document.querySelectorAll('th.sortable[data-sortkey]').forEach(th=>{
     const k=th.dataset.sortkey, on=purchaseColSort.key===k;
     th.classList.toggle('sorted',on);
@@ -2998,7 +3027,8 @@ async function syncBrandLedgerEntries(month) {
     const sum = Math.round(sums[brand] || 0);
 
     if (sum > 0) {
-      const vat = Math.round(sum / 10);
+      const curRow = existingIdx >= 0 ? data[existingIdx] : null;
+      const vat = (curRow && curRow.taxFree) ? 0 : Math.round(sum / 10);
       const total = sum + vat;
       if (existingIdx >= 0) {
         const cur = data[existingIdx];
@@ -3840,6 +3870,29 @@ async function saveLedgerField(id, field, input) {
   toast(`수정되었습니다.`, 'ok');
 }
 
+
+// ── 비과세 토글: 금액/부가세를 Total 기준으로 다시 계산 ──
+async function toggleLedgerTaxFree(id) {
+  const data = glc(), row = data.find(r => r.id === id);
+  if (!row) return;
+  row.taxFree = !row.taxFree;
+  const total = row.total || 0;
+  if (row.autoBrand) {
+    // 자동연동 행: 현지구매 합계(공급가)를 기준으로 유지
+    const sum = Math.round(row.amt || 0);
+    row.amt = sum;
+    row.vat = row.taxFree ? 0 : Math.round(sum / 10);
+    row.total = sum + row.vat;
+  } else {
+    row.amt = row.taxFree ? total : total / 1.1;
+    row.vat = total - row.amt;
+  }
+  await slc(data);
+  renderLedgerTable();
+  updateLedgerSidebar();
+  toast(row.taxFree ? '비과세로 변경 (부가세 0)' : '과세로 변경 (부가세 10% 자동계산)', 'ok');
+}
+
 // Total 수정 → 금액/부가세 역산
 function editLedgerTotal(id, cell) {
   const data = glc(), row = data.find(r => r.id === id);
@@ -3859,7 +3912,7 @@ async function saveLedgerTotal(id, input) {
   const data = glc(), row = data.find(r => r.id === id);
   if (!row) { renderLedgerTable(); return; }
   if (newTotal === row.total) { renderLedgerTable(); return; }
-  const newAmt = newTotal / 1.1;
+  const newAmt = row.taxFree ? newTotal : newTotal / 1.1;
   const newVat = newTotal - newAmt;
   row.total = newTotal;
   row.amt   = newAmt;
@@ -4077,7 +4130,8 @@ function lCalcFromTotal() {
     document.getElementById('lf_vat_disp').value = '';
     return;
   }
-  const amt = total / 1.1;          // 소수점 그대로 유지
+  const taxFree = document.getElementById('lf_taxfree')?.checked;
+  const amt = taxFree ? total : total / 1.1;   // 비과세면 금액 = Total, 부가세 0
   const vat = total - amt;          // 소수점 그대로 유지
   document.getElementById('lf_amt').value = amt;
   document.getElementById('lf_vat').value = vat;
@@ -4104,7 +4158,8 @@ async function addLedgerRow() {
 
   registerDocValue(doc);
   const d = glc();
-  d.push({ id: Date.now(), date, jijum, amt, vat, total, gubun, account, desc, vendor, paytype, doc, billing });
+  const taxFree = !!document.getElementById('lf_taxfree')?.checked;
+  d.push({ id: Date.now(), date, jijum, amt, vat, total, gubun, account, desc, vendor, paytype, doc, billing, taxFree });
   await slc(d);
   renderLedgerTable();
   updateLedgerSidebar();
@@ -4116,6 +4171,7 @@ async function addLedgerRow() {
 function resetLedgerForm() {
   ['lf_amt','lf_vat','lf_total','lf_amt_disp','lf_vat_disp','lf_gubun','lf_account','lf_desc','lf_vendor','lf_paytype','lf_doc','lf_billing']
     .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+  const tf = document.getElementById('lf_taxfree'); if (tf) tf.checked = false;
   if (!document.getElementById('lf_date').value)
     document.getElementById('lf_date').value = new Date().toISOString().split('T')[0];
 }
@@ -4213,7 +4269,7 @@ function renderLedgerTable() {
     <td class="lcenter" style="white-space:nowrap">${r.jijum||'서초'}</td>
     <td class="lcenter" style="${editStyle};font-family:monospace;white-space:nowrap" title="클릭하여 날짜 수정" onclick="editLedgerField(${r.id},'date',this)">${r.date||'-'}</td>
     <td class="lnum" style="${editStyle}" title="클릭하여 Total 수정" onclick="editLedgerTotal(${r.id},this)">${r.total ? Math.round(r.total).toLocaleString() : '-'}</td>
-    <td class="lnum" style="color:#888">${r.vat ? Math.round(r.vat).toLocaleString() : '-'}</td>
+    <td class="lnum" style="color:#888;cursor:pointer" title="${r.taxFree?'비과세 (클릭하면 과세로 변경)':'클릭하면 비과세로 변경 (부가세 0)'}" onclick="toggleLedgerTaxFree(${r.id})">${r.taxFree ? '<span class="taxfree-badge">비과세</span>' : (r.vat ? Math.round(r.vat).toLocaleString() : '-')}</td>
     <td class="lnum" style="color:#888">${r.amt ? Math.round(r.amt).toLocaleString() : '-'}</td>
     <td style="${editStyle}" title="클릭하여 계정명 수정" onclick="editLedgerAccount(${r.id},this)">${r.account||'-'}</td>
     <td class="lcenter"><span class="gbadge-${r.gubun||'비식재'}">${r.gubun||''}</span></td>
@@ -4484,6 +4540,8 @@ window.delLedgerRow=delLedgerRow; window.renderLedgerTable=renderLedgerTable;
 window.resetLedgerFilter=resetLedgerFilter; window.exportLedgerXLSX=exportLedgerXLSX;
 window.setupLedgerRealtimeSync=setupLedgerRealtimeSync;
 window.syncBrandLedgerEntries=syncBrandLedgerEntries;
+window.toggleLedgerTaxFree=toggleLedgerTaxFree;
+window.resetPurchaseSort=resetPurchaseSort;
 window.openColSortMenu=openColSortMenu;window.setColSort=setColSort;window.closeColSortMenu=closeColSortMenu;
 
 window.openAttachModal=openAttachModal; window.closeAttachModal=closeAttachModal;
