@@ -823,6 +823,17 @@ tr.sort-active { background:#fffbeb !important; }
 .auto-sync-row { background:#f0fdf4 !important; }
 .auto-sync-row:hover { background:#dcfce7 !important; }
 
+
+/* ── 컬럼 헤더 정렬 ── */
+thead th.sortable{cursor:pointer;user-select:none}
+thead th.sortable:hover{background:#e3eaf2}
+thead th.sortable.sorted{background:#dbeafe;color:#1a3a5c}
+.sort-ind{display:inline-block;margin-left:3px;font-size:10px;color:#2563eb}
+.colsort-menu{position:fixed;z-index:9999;background:#fff;border:1px solid #d0d7de;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;min-width:130px;font-size:12px}
+.colsort-menu button{display:flex;align-items:center;gap:6px;width:100%;border:none;background:none;padding:7px 10px;border-radius:5px;cursor:pointer;font-size:12px;color:#333;text-align:left;font-family:inherit}
+.colsort-menu button:hover{background:#f0f4f8}
+.colsort-menu button.active{background:#dbeafe;color:#1a3a5c;font-weight:700}
+.colsort-menu .cs-title{padding:5px 10px 4px;font-size:11px;color:#888;border-bottom:1px solid #eef1f4;margin-bottom:3px}
 </style>
 
 <!-- 추가 CSS -->
@@ -1647,24 +1658,24 @@ tr.sort-active { background:#fffbeb !important; }
             <thead>
               <tr>
                 <th style="width:36px">순번</th>
-                <th style="width:100px">입고일</th>
-                <th style="min-width:130px;white-space:nowrap" class="left">사이트</th>
-                <th style="width:60px">구분</th>
-                <th style="width:72px">분류</th>
-                <th style="width:90px">상품코드</th>
-                <th style="min-width:200px" class="left">품목</th>
-                <th style="width:44px">단위</th>
-                <th style="width:72px" class="right">총 입고량</th>
-                <th style="width:88px" class="right">공급단가</th>
-                <th style="width:100px" class="right">총 입고금액</th>
+                <th style="width:100px" class="sortable" data-sortkey="date" onclick="openColSortMenu(event,'date')" title="클릭하여 정렬">입고일<span class="sort-ind" data-ind="date"></span></th>
+                <th style="min-width:130px;white-space:nowrap" class="sortable left" data-sortkey="site" onclick="openColSortMenu(event,'site')" title="클릭하여 정렬">사이트<span class="sort-ind" data-ind="site"></span></th>
+                <th style="width:60px" class="sortable" data-sortkey="gubun" onclick="openColSortMenu(event,'gubun')" title="클릭하여 정렬">구분<span class="sort-ind" data-ind="gubun"></span></th>
+                <th style="width:72px" class="sortable" data-sortkey="cat" onclick="openColSortMenu(event,'cat')" title="클릭하여 정렬">분류<span class="sort-ind" data-ind="cat"></span></th>
+                <th style="width:90px" class="sortable" data-sortkey="code" onclick="openColSortMenu(event,'code')" title="클릭하여 정렬">상품코드<span class="sort-ind" data-ind="code"></span></th>
+                <th style="min-width:200px" class="sortable left" data-sortkey="item" onclick="openColSortMenu(event,'item')" title="클릭하여 정렬">품목<span class="sort-ind" data-ind="item"></span></th>
+                <th style="width:44px" class="sortable" data-sortkey="unit" onclick="openColSortMenu(event,'unit')" title="클릭하여 정렬">단위<span class="sort-ind" data-ind="unit"></span></th>
+                <th style="width:72px" class="sortable right" data-sortkey="qty" onclick="openColSortMenu(event,'qty')" title="클릭하여 정렬">총 입고량<span class="sort-ind" data-ind="qty"></span></th>
+                <th style="width:88px" class="sortable right" data-sortkey="price" onclick="openColSortMenu(event,'price')" title="클릭하여 정렬">공급단가<span class="sort-ind" data-ind="price"></span></th>
+                <th style="width:100px" class="sortable right" data-sortkey="amount" onclick="openColSortMenu(event,'amount')" title="클릭하여 정렬">총 입고금액<span class="sort-ind" data-ind="amount"></span></th>
                 <th style="width:26px" class="center hidden-col">지점</th>
                 <th style="width:56px" class="hidden-col">구분1</th>
-                <th style="width:26px" class="center">거래<br>내역서</th>
-                <th style="width:26px" class="center">세금<br>계산서</th>
-                <th style="width:26px" class="center">품의<br>작성</th>
-                <th style="width:26px" class="center">결재<br>완료</th>
-                <th style="width:26px" class="center">출고<br>처리</th>
-                <th style="width:50px">사전품의</th>
+                <th style="width:26px" class="sortable center" data-sortkey="d1" onclick="openColSortMenu(event,'d1')" title="클릭하여 정렬">거래<br>내역서<span class="sort-ind" data-ind="d1"></span></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d2" onclick="openColSortMenu(event,'d2')" title="클릭하여 정렬">세금<br>계산서<span class="sort-ind" data-ind="d2"></span></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d3" onclick="openColSortMenu(event,'d3')" title="클릭하여 정렬">품의<br>작성<span class="sort-ind" data-ind="d3"></span></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d4" onclick="openColSortMenu(event,'d4')" title="클릭하여 정렬">결재<br>완료<span class="sort-ind" data-ind="d4"></span></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d5" onclick="openColSortMenu(event,'d5')" title="클릭하여 정렬">출고<br>처리<span class="sort-ind" data-ind="d5"></span></th>
+                <th style="width:50px" class="sortable" data-sortkey="sanpum" onclick="openColSortMenu(event,'sanpum')" title="클릭하여 정렬">사전품의<span class="sort-ind" data-ind="sanpum"></span></th>
                 <th style="width:36px">삭제</th>
               </tr>
             </thead>
@@ -2422,6 +2433,86 @@ async function loadLedgerOrder() {
 }
 
 // ── 기본 정렬 함수 ──
+// ══ 컬럼 헤더 정렬 (오름차순/내림차순) ══════════════════════════════════════
+const COL_SORT_LABELS={date:'입고일',site:'사이트',gubun:'구분',cat:'분류',code:'상품코드',item:'품목',unit:'단위',qty:'총 입고량',price:'공급단가',amount:'총 입고금액',d1:'거래내역서',d2:'세금계산서',d3:'품의작성',d4:'결재완료',d5:'출고처리',sanpum:'사전품의'};
+const COL_SORT_NUM=['qty','price','amount'];
+const COL_SORT_BOOL=['d1','d2','d3','d4','d5','sanpum'];
+let purchaseColSort=(()=>{try{const v=JSON.parse(localStorage.getItem('kc_purchase_colsort_v1')||'null');return (v&&COL_SORT_LABELS[v.key])?v:{key:null,dir:'asc'};}catch(e){return {key:null,dir:'asc'};}})();
+
+function applyColSort(arr){
+  const {key,dir}=purchaseColSort;
+  if(!key) return arr;
+  const m=dir==='desc'?-1:1;
+  // 기본 정렬 순서를 유지한 채(안정 정렬) 선택한 컬럼 기준으로 정렬
+  return arr.map((r,i)=>[r,i]).sort((A,B)=>{
+    const a=A[0],b=B[0];let c;
+    if(COL_SORT_NUM.includes(key)) c=(Number(a[key])||0)-(Number(b[key])||0);
+    else if(COL_SORT_BOOL.includes(key)) c=(a[key]?1:0)-(b[key]?1:0);
+    else {
+      const va=(a[key]??'').toString(), vb=(b[key]??'').toString();
+      if(!va&&vb) return 1; if(va&&!vb) return -1; // 빈 값은 항상 아래
+      c=va.localeCompare(vb,'ko',{numeric:true});
+    }
+    return c!==0?c*m:A[1]-B[1];
+  }).map(x=>x[0]);
+}
+
+function sortedApplyColSort(arr){const s=applyColSort(arr);arr.splice(0,arr.length,...s);}
+
+function setColSort(key,dir){
+  purchaseColSort=key?{key,dir}:{key:null,dir:'asc'};
+  try{localStorage.setItem('kc_purchase_colsort_v1',JSON.stringify(purchaseColSort));}catch(e){}
+  closeColSortMenu();
+  renderTable();
+  toast(key?`${COL_SORT_LABELS[key]} ${dir==='asc'?'오름차순 ▲':'내림차순 ▼'} 정렬`:'기본 정렬로 복원','ok');
+}
+
+function updateColSortIndicators(){
+  document.querySelectorAll('th.sortable[data-sortkey]').forEach(th=>{
+    const k=th.dataset.sortkey, on=purchaseColSort.key===k;
+    th.classList.toggle('sorted',on);
+    const ind=th.querySelector('.sort-ind');
+    if(ind) ind.textContent=on?(purchaseColSort.dir==='asc'?'▲':'▼'):'';
+  });
+}
+
+function closeColSortMenu(){
+  const m=document.getElementById('colSortMenu');if(m)m.remove();
+  document.removeEventListener('mousedown',colSortOutside,true);
+  window.removeEventListener('scroll',closeColSortMenu,true);
+}
+function colSortOutside(e){
+  const m=document.getElementById('colSortMenu');
+  if(m&&!m.contains(e.target)&&!e.target.closest('th.sortable')) closeColSortMenu();
+}
+function openColSortMenu(e,key){
+  e.stopPropagation();
+  const existing=document.getElementById('colSortMenu');
+  if(existing&&existing.dataset.key===key){closeColSortMenu();return;}
+  closeColSortMenu();
+  if(purchaseSortMode){toast('순서 변경 모드에서는 컬럼 정렬을 쓸 수 없어요. ✓ 완료를 먼저 눌러주세요.','err');return;}
+  const cur=purchaseColSort.key===key?purchaseColSort.dir:null;
+  const isNum=COL_SORT_NUM.includes(key), isBool=COL_SORT_BOOL.includes(key);
+  const ascTxt=isNum?'오름차순 (작은 값부터)':key==='sanpum'?'오름차순 (완료 먼저)':isBool?'오름차순 (미체크 먼저)':key==='date'?'오름차순 (오래된 날짜부터)':'오름차순 (가나다/ABC)';
+  const descTxt=isNum?'내림차순 (큰 값부터)':key==='sanpum'?'내림차순 (필요 먼저)':isBool?'내림차순 (체크 먼저)':key==='date'?'내림차순 (최근 날짜부터)':'내림차순 (역순)';
+  const m=document.createElement('div');
+  m.id='colSortMenu';m.className='colsort-menu';m.dataset.key=key;
+  m.innerHTML=`<div class="cs-title">${COL_SORT_LABELS[key]} 정렬</div>
+    <button class="${cur==='asc'?'active':''}" onclick="setColSort('${key}','asc')">▲ ${ascTxt}</button>
+    <button class="${cur==='desc'?'active':''}" onclick="setColSort('${key}','desc')">▼ ${descTxt}</button>
+    <button class="${purchaseColSort.key?'':'active'}" onclick="setColSort(null)">↺ 기본 정렬</button>`;
+  document.body.appendChild(m);
+  const r=e.currentTarget.getBoundingClientRect();
+  const w=m.offsetWidth;
+  let left=r.left;if(left+w>window.innerWidth-8)left=window.innerWidth-w-8;
+  m.style.left=Math.max(8,left)+'px';
+  m.style.top=(r.bottom+4)+'px';
+  setTimeout(()=>{
+    document.addEventListener('mousedown',colSortOutside,true);
+    window.addEventListener('scroll',closeColSortMenu,true);
+  },0);
+}
+
 function getDefaultSortedPurchase(data) {
   const CAT_SORT = {'네스프레소':0,'펍':1,'서초주류':2,'웰니스':3,'식재':4,'콜라보':5};
   // 브랜드 추출: '_' 앞 부분, 없으면 품목명 전체
@@ -3278,11 +3369,12 @@ function renderTable(){
     const orderMap = new Map(purchaseManualOrder.map((id,i)=>[id,i]));
     sorted = [...data].sort((a,b)=>(orderMap.get(a.id)??9999)-(orderMap.get(b.id)??9999));
   } else if (purchaseSortMode) {
-    sorted = getDefaultSortedPurchase(data);
+    sorted = applyColSort(getDefaultSortedPurchase(data));
     purchaseManualOrder = sorted.map(r=>r.id);
   } else {
-    sorted = getDefaultSortedPurchase(data);
+    sorted = applyColSort(getDefaultSortedPurchase(data));
   }
+  updateColSortIndicators();
 
   tbody.innerHTML=sorted.map((r,i)=>{
     const allDone=CK_KEYS.every(k=>r[k]);
@@ -3318,13 +3410,16 @@ function renderTable(){
 function updateFooter(){
   const data=getFilteredData(),all=gc();
   const total=data.reduce((s,r)=>s+r.amount,0);
+  const totalQty=data.reduce((s,r)=>s+(Number(r.qty)||0),0);
   const isFiltered=Object.values(activeFilter).some(v=>v!=='');
   const ex=document.getElementById('sumRow');if(ex)ex.remove();
   const tbody=document.getElementById('tbody');if(!tbody)return;
   const tr=document.createElement('tr');tr.id='sumRow';tr.className='sum-row';
-  tr.innerHTML=`<td class="sum-cnt" colspan="8">${isFiltered?data.length+'건 (전체 '+all.length+'건)':data.length+'건'}</td>
-    <td colspan="2" class="sum-label">총 입고금액 합계</td>
-    <td class="sum-value">₩ ${Math.round(total).toLocaleString('ko-KR')}</td>
+  tr.innerHTML=`<td class="sum-cnt" colspan="6">${isFiltered?data.length+'건 (전체 '+all.length+'건)':data.length+'건'}</td>
+    <td colspan="2" class="sum-label">합계</td>
+    <td class="sum-value" title="총 입고량 합계">${(Math.round(totalQty*100)/100).toLocaleString('ko-KR')}</td>
+    <td></td>
+    <td class="sum-value" title="총 입고금액 합계">₩ ${Math.round(total).toLocaleString('ko-KR')}</td>
     <td colspan="9"></td>`;
   tbody.appendChild(tr);
 }
@@ -3372,6 +3467,7 @@ function exportXLSX(){
     if(dc!==0) return dc;
     return a.item.localeCompare(b.item,'ko');
   });
+  sortedApplyColSort(sorted);
   const monthName=MONTHS[CM];
   const wb=XLSX.utils.book_new();
   const border={top:{style:'thin',color:{rgb:'C0C0C0'}},bottom:{style:'thin',color:{rgb:'C0C0C0'}},left:{style:'thin',color:{rgb:'C0C0C0'}},right:{style:'thin',color:{rgb:'C0C0C0'}}};
@@ -3382,7 +3478,8 @@ function exportXLSX(){
   const wsData=[['순번','입고일','사이트','구분','분류','상품코드','품목','단위','총 입고량','공급단가','총 입고금액','지점','구분1','구분2']];
   sorted.forEach((r,i)=>{wsData.push([i+1,r.date,r.site,r.gubun||'',r.cat,r.code||'',r.item,r.unit||'',r.qty,r.price,r.amount,'서초',r.gubun||'',r.cat]);});
   const total=sorted.reduce((s,r)=>s+r.amount,0);
-  wsData.push(['합계','','','','','','','','','',total,'','','']);
+  const totalQty=sorted.reduce((s,r)=>s+(Number(r.qty)||0),0);
+  wsData.push(['합계','','','','','','','',totalQty,'',total,'','','']);
   const ws=XLSX.utils.aoa_to_sheet(wsData);
   // 날짜 셀: 텍스트로 강제 (앞에 ' 이미 포함됨)
   // 금액 수식 셀 직접 설정
@@ -3401,6 +3498,8 @@ function exportXLSX(){
   // 합계행 수식
   const sumCell=`K${sorted.length+2}`;
   ws[sumCell]={t:'n',f:`SUM(K2:K${sorted.length+1})`,v:sorted.reduce((s,r)=>s+r.amount,0),s:ws[sumCell]?.s};
+  const qtySumCell=`I${sorted.length+2}`;
+  ws[qtySumCell]={t:'n',f:`SUM(I2:I${sorted.length+1})`,v:totalQty};
   ws['!cols']=[{wch:5},{wch:12},{wch:22},{wch:8},{wch:10},{wch:11},{wch:42},{wch:6},{wch:9},{wch:11},{wch:13},{wch:6},{wch:8},{wch:10}];
   ws['!rows']=[{hpt:28}];sorted.forEach(()=>ws['!rows'].push({hpt:20}));ws['!rows'].push({hpt:22});
   const cols='ABCDEFGHIJKLMNOPQRS'.split('');
@@ -3421,6 +3520,7 @@ function exportXLSX(){
   const tr2=sorted.length+2;
   for(let c=0;c<14;c++){const a=`${cols[c]}${tr2}`;if(!ws[a])ws[a]={v:'',t:'s'};ws[a].s=totalStyle;}
   if(ws[`K${tr2}`])ws[`K${tr2}`].t='n';
+  if(ws[`I${tr2}`]){ws[`I${tr2}`].t='n';ws[`I${tr2}`].s={...totalStyle,numFmt:Number.isInteger(totalQty)?'#,##0':'#,##0.##'};}
   ws['!autofilter']={ref:'A1:N1'};
   XLSX.utils.book_append_sheet(wb,ws,monthName);
   XLSX.writeFile(wb,`크래프톤_현지구매_${monthName}.xlsx`);
@@ -4384,6 +4484,8 @@ window.delLedgerRow=delLedgerRow; window.renderLedgerTable=renderLedgerTable;
 window.resetLedgerFilter=resetLedgerFilter; window.exportLedgerXLSX=exportLedgerXLSX;
 window.setupLedgerRealtimeSync=setupLedgerRealtimeSync;
 window.syncBrandLedgerEntries=syncBrandLedgerEntries;
+window.openColSortMenu=openColSortMenu;window.setColSort=setColSort;window.closeColSortMenu=closeColSortMenu;
+
 window.openAttachModal=openAttachModal; window.closeAttachModal=closeAttachModal;
 window.handleAttachFiles=handleAttachFiles; window.deleteAttachment=deleteAttachment; window.downloadAttachment=downloadAttachment;
 window.saveMemo=saveMemo;
