@@ -4397,6 +4397,9 @@ function updateLedgerSidebar() {
 }
 
 // ── Excel 내보내기 ──
+// 엑셀용 적요: '(자동연동)' 표기 제거
+const xlDesc = d => (d||'').replace(/\s*\(자동연동\)/g,'').trim();
+
 function exportLedgerXLSX() {
   const data = getLedgerFiltered();
   if (!data.length) { toast('내보낼 데이터가 없습니다.', 'err'); return; }
@@ -4444,8 +4447,8 @@ function exportLedgerXLSX() {
   rowMeta.push({type:'section'});
   taxGroup.forEach(r => {
     wsData.push([r.jijum||'서초', r.date||'', r.amt||0, r.vat||0, r.total||0,
-      r.account||'', r.gubun||'', r.desc||'', r.vendor||'', r.doc||'', r.billing||'','']);
-    rowMeta.push({type:'data', amt:r.amt||0, vat:r.vat||0, total:r.total||0});
+      r.account||'', r.gubun||'', xlDesc(r.desc), r.vendor||'', r.doc||'', r.billing||'','']);
+    rowMeta.push({type:'data', amt:r.amt||0, vat:r.vat||0, total:r.total||0, taxFree:!!r.taxFree});
   });
 
   // 법인카드 섹션
@@ -4453,8 +4456,8 @@ function exportLedgerXLSX() {
   rowMeta.push({type:'section'});
   cardGroup.forEach(r => {
     wsData.push([r.jijum||'서초', r.date||'', r.amt||0, r.vat||0, r.total||0,
-      r.account||'', r.gubun||'', r.desc||'', r.vendor||'', r.doc||'', r.billing||'','']);
-    rowMeta.push({type:'data', amt:r.amt||0, vat:r.vat||0, total:r.total||0});
+      r.account||'', r.gubun||'', xlDesc(r.desc), r.vendor||'', r.doc||'', r.billing||'','']);
+    rowMeta.push({type:'data', amt:r.amt||0, vat:r.vat||0, total:r.total||0, taxFree:!!r.taxFree});
   });
 
   // 전체 합계
@@ -4482,13 +4485,24 @@ function exportLedgerXLSX() {
       const dc=`B${row}`; if(ws[dc]){ws[dc].t='s';ws[dc].s=sd('center');}
       // 금액,부가세,Total(C,D,E)
       ['C','D','E'].forEach(col => { const a=`${col}${row}`; if(!ws[a])ws[a]={t:'n',v:0}; ws[a].t='n'; ws[a].s={...sd('right'),numFmt}; });
-      ws[`E${row}`] = {t:'n', f:`C${row}+D${row}`, v:meta.total, s:{...sd('right'),numFmt}};
+      // Total(E) = 값, 금액(C) = Total/1.1 (비과세는 Total 그대로), 부가세(D) = Total-금액
+      ws[`E${row}`] = {t:'n', v:meta.total, s:{...sd('right'),numFmt}};
+      ws[`C${row}`] = {t:'n', f: meta.taxFree ? `E${row}` : `E${row}/1.1`, v: meta.taxFree ? meta.total : meta.total/1.1, s:{...sd('right'),numFmt}};
+      ws[`D${row}`] = {t:'n', f:`E${row}-C${row}`, v: meta.taxFree ? 0 : meta.total - meta.total/1.1, s:{...sd('right'),numFmt}};
       [['A','center'],['F','left'],['G','center'],['H','left'],['I','left'],['J','center'],['K','center']]
         .forEach(([col,h]) => { const a=`${col}${row}`; if(!ws[a])ws[a]={v:'',t:'s'}; ws[a].s=sd(h); });
     } else if (meta.type === 'total') {
       const totalS = {font:{bold:true,sz:11,name:'맑은 고딕'},fill:{fgColor:{rgb:'D9E1F2'}},alignment:{horizontal:'right',vertical:'center'},numFmt,border};
       for(let c=0;c<11;c++){ const a=`${cols[c]}${row}`; if(!ws[a])ws[a]={v:'',t:'s'}; ws[a].s = totalS; }
       ['C','D','E'].forEach(col => { const a=`${col}${row}`; if(ws[a]) ws[a].t='n'; });
+      // 합계 = 데이터 행 SUM 수식
+      const dataRows = rowMeta.map((m,i)=>m.type==='data'?i+1:null).filter(Boolean);
+      if (dataRows.length) {
+        const r1 = dataRows[0], r2 = dataRows[dataRows.length-1];
+        [['C',sumAmt],['D',sumVat],['E',sumTotal]].forEach(([col,v]) => {
+          ws[`${col}${row}`] = {t:'n', f:`SUM(${col}${r1}:${col}${r2})`, v, s:totalS};
+        });
+      }
     }
   });
 
