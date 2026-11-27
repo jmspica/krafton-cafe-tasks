@@ -2267,7 +2267,9 @@ function confirmYearOfDate(date, monthIdx) {
 // ── 연도 선택 ──
 function yearList() {
   const out = [];
-  for (let y = FIRST_YEAR; y <= Number(THIS_YEAR); y++) out.push(String(y));
+  // 12월에는 다음 해도 미리 선택할 수 있게 (기본값은 항상 올해)
+  const last = Number(THIS_YEAR) + (new Date().getMonth() === 11 ? 1 : 0);
+  for (let y = FIRST_YEAR; y <= last; y++) out.push(String(y));
   return out;
 }
 function renderYearSelect() {
@@ -2276,7 +2278,7 @@ function renderYearSelect() {
   el.innerHTML = yearList().map(y => `<option value="${y}" ${y === YEAR ? 'selected' : ''}>${y}년</option>`).join('');
   const past = YEAR !== THIS_YEAR;
   el.classList.toggle('past', past);
-  el.title = past ? `지난 연도(${YEAR}년)를 보고 있습니다 — 올해는 ${THIS_YEAR}년` : '연도 선택';
+  el.title = past ? `${YEAR}년을 보고 있습니다 — 올해는 ${THIS_YEAR}년` : '연도 선택';
 }
 async function switchYear(y) {
   y = String(y);
@@ -2289,8 +2291,8 @@ async function switchYear(y) {
   YEAR = y; LYEAR = y;
   localCache = {}; ledgerCache = {};
   purchaseManualOrder = null; ledgerManualOrder = null;
-  // 올해면 이번 달, 지난 연도면 12월부터
-  const m = (y === THIS_YEAR) ? new Date().getMonth() : 11;
+  // 올해면 이번 달, 지난 연도면 12월, 다음 해면 1월부터
+  const m = (y === THIS_YEAR) ? new Date().getMonth() : (Number(y) > Number(THIS_YEAR) ? 0 : 11);
   CM = m; LCM = m;
   renderYearSelect();
   showLoading(true);
@@ -2318,7 +2320,7 @@ async function switchYear(y) {
   Promise.all(MONTHS.map((_, i) => i !== CM ? loadMonthData(i) : null)).then(() => { if (YEAR === y) renderTabs(); });
   Promise.all(MONTHS.map((_, i) => i !== LCM ? loadLedgerData(i) : null)).then(() => { if (LYEAR === y) renderLedgerTabs(); });
   if (document.getElementById('appSanpum')?.classList.contains('active')) renderSanpumPage();
-  toast(y === THIS_YEAR ? `올해(${y}년)로 돌아왔습니다.` : `${y}년 데이터를 보고 있습니다.`, 'ok');
+  toast(y === THIS_YEAR ? `올해(${y}년)로 돌아왔습니다.` : Number(y) > Number(THIS_YEAR) ? `${y}년(다음 해)을 보고 있습니다. 미리 입력하는 내역은 ${y}년에 저장됩니다.` : `${y}년 데이터를 보고 있습니다.`, 'ok');
 }
 
 function showLoading(on) {
