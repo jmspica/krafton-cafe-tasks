@@ -15,6 +15,8 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f5f5f5;color:#222;font-si
 .header-logo{display:flex;align-items:center;gap:10px}
 .header-logo .icon{font-size:20px}
 .header-logo .title{font-size:15px;font-weight:700;color:#1a3a5c}
+.year-select{font-size:12px;font-weight:700;color:#1a3a5c;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:2px 6px;cursor:pointer;margin-left:6px;font-family:inherit}
+.year-select.past{background:#fef3c7;border-color:#f59e0b;color:#92400e}
 .header-logo .sub{font-size:11px;color:#2563eb;background:#eff6ff;padding:2px 8px;border-radius:12px;font-weight:600;border:1px solid #bfdbfe}
 .header-actions{display:flex;gap:8px;align-items:center}
 
@@ -836,8 +838,9 @@ thead th.sortable.sorted{background:#dbeafe;color:#1a3a5c}
 .colsort-menu .cs-title{padding:5px 10px 4px;font-size:11px;color:#888;border-bottom:1px solid #eef1f4;margin-bottom:3px}
 
 /* ── 비과세 ── */
-.lf-vat-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.fg .taxfree-chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;font-weight:700;color:#0f766e;text-transform:none;letter-spacing:0;user-select:none}
+.lf-vat-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap}
+.lf-vat-head>label:first-child{white-space:nowrap;margin-bottom:0}
+.fg .taxfree-chk{white-space:nowrap;flex-shrink:0;margin-bottom:0;display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;font-weight:700;color:#0f766e;text-transform:none;letter-spacing:0;user-select:none}
 .fg .taxfree-chk input{width:13px;height:13px;padding:0;margin:0;cursor:pointer;accent-color:#0f766e}
 .taxfree-badge{display:inline-block;padding:1px 6px;border-radius:4px;background:#ccfbf1;color:#0f766e;font-size:10px;font-weight:700;font-family:'Noto Sans KR',sans-serif}
 
@@ -1519,7 +1522,7 @@ tr.sort-active { background:#fffbeb !important; }
   <div class="header-logo">
     <span class="icon">☕</span>
     <span class="title">크래프톤 서초카페 현지구매 관리대장</span>
-    <span class="sub">2026</span>
+    <select id="yearSelect" class="year-select" onchange="switchYear(this.value)" title="연도 선택"></select>
   </div>
   <div class="header-actions">
     <span id="headerUser" style="display:none;font-size:11px;color:rgba(255,255,255,.7);"></span>
@@ -2127,10 +2130,13 @@ const CK_KEYS=['d1','d2','d3','d4','d5'];
 let CM=new Date().getMonth();
 
 // ── Firebase 데이터 레이어 ───────────────────────────────────────────────────
-// 구매 데이터: /purchase/2026/{month}/
+// 구매 데이터: /purchase/{연도}/{month}/
 // 마스터 데이터: /master/
 
-const YEAR = '2026';
+// ── 연도 (헤더의 연도 선택으로 전환, 기본값은 올해) ──
+const FIRST_YEAR = 2026;                       // 데이터가 시작된 해
+const THIS_YEAR = String(Math.max(new Date().getFullYear(), FIRST_YEAR));
+let YEAR = THIS_YEAR;
 let localCache = {};   // 월별 캐시
 let masterData = [];
 
@@ -2169,8 +2175,10 @@ async function saveMasterToFirebase() {
 
 // 구매 데이터 로드
 async function loadMonthData(month) {
+  const y = YEAR;
   try {
-    const snap = await get(ref(db, `purchase/${YEAR}/${month}`));
+    const snap = await get(ref(db, `purchase/${y}/${month}`));
+    if (y !== YEAR) return [];   // 불러오는 사이 연도가 바뀜
     if (snap.exists()) {
       const val = snap.val();
       const arr = Array.isArray(val) ? val : Object.values(val);
@@ -2216,19 +2224,101 @@ async function switchMonth(idx) {
   renderTabs();
   renderTable();
   updateSidebar();
-  document.getElementById('tblTitle').textContent = MONTHS[idx] + ' 구매 내역';
-  // 현재 월 실시간 리스너 재설정
+  document.getElementById('tblTitle').textContent = purchaseTitle(idx);
+  watchPurchaseMonth(idx);
+}
+
+// 현재 연도·월 구매 데이터 실시간 리스너 (월·연도를 바꾸면 이전 리스너는 해제)
+function watchPurchaseMonth(idx) {
   if (currentMonthUnsubscribe) currentMonthUnsubscribe();
-  currentMonthUnsubscribe = onValue(ref(db, `purchase/${YEAR}/${idx}`), (snap) => {
-    const newData = snap.exists()
-      ? Object.keys(snap.val()).sort((a,b)=>Number(a)-Number(b)).map(k=>snap.val()[k])
+  const y = YEAR;
+  currentMonthUnsubscribe = onValue(ref(db, `purchase/${y}/${idx}`), (snap) => {
+    if (y !== YEAR) return;
+    const val = snap.exists() ? snap.val() : null;
+    const newData = val
+      ? Object.keys(val).sort((a,b)=>Number(a)-Number(b)).map(k=>val[k]).filter(r => r && r.id && r.item)
       : [];
     if (JSON.stringify(newData) !== JSON.stringify(localCache[idx])) {
       localCache[idx] = newData;
-      if (CM === idx) { renderTable(); updateSidebar(); renderTabs(); }
+      if (CM === idx) { renderTable(); updateSidebar(); }
+      renderTabs();
       syncBrandLedgerEntries(idx).catch(e => console.error('브랜드 합산 동기화 오류:', e));
     }
   });
+}
+
+function purchaseTitle(i) { return `${YEAR}년 ${MONTHS[i]} 구매 내역`; }
+function ledgerTitle(i)   { return `${LYEAR}년 ${MONTHS[i]} 가계부 내역`; }
+
+// 오늘 날짜 (한국 시간 기준 YYYY-MM-DD)
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// 입력 날짜의 연도가 보고 있는 연도와 다르면 확인
+function confirmYearOfDate(date, monthIdx) {
+  if (!date) return true;
+  const y = String(date).slice(0, 4);
+  if (y === YEAR) return true;
+  return confirm(`입력한 날짜(${date})가 지금 보고 있는 ${YEAR}년과 다릅니다.\n\n그대로 ${YEAR}년 ${MONTHS[monthIdx]}에 저장할까요?\n(${y}년에 넣으려면 '취소'를 누르고 위쪽 연도를 ${y}년으로 바꾸세요)`);
+}
+
+// ── 연도 선택 ──
+function yearList() {
+  const out = [];
+  for (let y = FIRST_YEAR; y <= Number(THIS_YEAR); y++) out.push(String(y));
+  return out;
+}
+function renderYearSelect() {
+  const el = document.getElementById('yearSelect');
+  if (!el) return;
+  el.innerHTML = yearList().map(y => `<option value="${y}" ${y === YEAR ? 'selected' : ''}>${y}년</option>`).join('');
+  const past = YEAR !== THIS_YEAR;
+  el.classList.toggle('past', past);
+  el.title = past ? `지난 연도(${YEAR}년)를 보고 있습니다 — 올해는 ${THIS_YEAR}년` : '연도 선택';
+}
+async function switchYear(y) {
+  y = String(y);
+  if (y === YEAR) return;
+  if (purchaseSortMode || ledgerSortMode) {
+    toast('순서 변경을 먼저 완료한 뒤 연도를 바꾸세요.', 'err');
+    renderYearSelect();
+    return;
+  }
+  YEAR = y; LYEAR = y;
+  localCache = {}; ledgerCache = {};
+  purchaseManualOrder = null; ledgerManualOrder = null;
+  // 올해면 이번 달, 지난 연도면 12월부터
+  const m = (y === THIS_YEAR) ? new Date().getMonth() : 11;
+  CM = m; LCM = m;
+  renderYearSelect();
+  showLoading(true);
+  try {
+    await loadMonthData(CM);
+    await loadPurchaseOrder();
+  } catch(e) { console.error('연도 전환(현지구매) 오류:', e); }
+  try {
+    await loadLedgerData(LCM);
+    await loadLedgerOrder();
+    await ensureFixedExpenses(LCM);
+  } catch(e) { console.error('연도 전환(가계부) 오류:', e); }
+  try { await syncBrandLedgerEntries(CM); } catch(e) { console.error('브랜드 합산 동기화 오류:', e); }
+  showLoading(false);
+  if (YEAR !== y) return; // 그사이 또 바뀜
+  watchPurchaseMonth(CM);
+  setupLedgerRealtimeSync();
+  try {
+    renderTabs(); renderTable(); updateSidebar();
+    document.getElementById('tblTitle').textContent = purchaseTitle(CM);
+    renderLedgerTabs(); renderLedgerTable(); updateLedgerSidebar();
+    document.getElementById('ltblTitle').textContent = ledgerTitle(LCM);
+  } catch(e) { console.error('연도 전환 렌더 오류:', e); }
+  // 나머지 달은 뒤에서 불러와 월 탭 배지만 갱신
+  Promise.all(MONTHS.map((_, i) => i !== CM ? loadMonthData(i) : null)).then(() => { if (YEAR === y) renderTabs(); });
+  Promise.all(MONTHS.map((_, i) => i !== LCM ? loadLedgerData(i) : null)).then(() => { if (LYEAR === y) renderLedgerTabs(); });
+  if (document.getElementById('appSanpum')?.classList.contains('active')) renderSanpumPage();
+  toast(y === THIS_YEAR ? `올해(${y}년)로 돌아왔습니다.` : `${y}년 데이터를 보고 있습니다.`, 'ok');
 }
 
 function showLoading(on) {
@@ -2723,23 +2813,48 @@ async function renderSanpumPage() {
   await Promise.all(MONTHS.map((_,i) => loadMonthData(i)));
   await Promise.all(MONTHS.map((_,i) => loadLedgerData(i)));
 
+  // 사전품의는 연도와 상관없이 모두 모아 보여줌 (보고 있지 않은 연도는 DB에서 바로 읽음)
+  const years = yearList();
+  const multi = years.length > 1;
+  const label = (y, mi) => (multi ? `${y}년 ` : '') + MONTHS[mi];
+  const otherYears = years.filter(y => y !== YEAR);
+  const others = await Promise.all(otherYears.map(async y => {
+    try {
+      const [p, l] = await Promise.all([get(ref(db, `purchase/${y}`)), get(ref(db, `ledger/${y}`))]);
+      return { y, p: p.exists() ? p.val() : {}, l: l.exists() ? l.val() : {} };
+    } catch(e) { console.warn(`${y}년 사전품의 로드 실패:`, e); return { y, p: {}, l: {} }; }
+  }));
+  const rowsOf = v => Object.values(v || {}).filter(r => r && r.id);
+
   // 현지구매 sanpum=true 항목 수집
   const purchaseItems = [];
   MONTHS.forEach((mName, mi) => {
     const data = localCache[mi] || [];
     data.filter(r => r.sanpum).forEach(r => {
-      purchaseItems.push({ ...r, _month: mi, _monthName: mName });
+      purchaseItems.push({ ...r, _year: YEAR, _month: mi, _monthName: label(YEAR, mi) });
     });
   });
+  others.forEach(o => Object.entries(o.p || {}).forEach(([k, v]) => {
+    const mi = Number(k);
+    rowsOf(v).filter(r => r.item && r.sanpum).forEach(r => {
+      purchaseItems.push({ ...r, _year: o.y, _month: mi, _monthName: label(o.y, mi) });
+    });
+  }));
 
   // 가계부 sanpum=true 항목 수집
   const ledgerItems = [];
   MONTHS.forEach((mName, mi) => {
     const data = ledgerCache[mi] || [];
     data.filter(r => r.sanpum).forEach(r => {
-      ledgerItems.push({ ...r, _month: mi, _monthName: mName });
+      ledgerItems.push({ ...r, _year: YEAR, _month: mi, _monthName: label(YEAR, mi) });
     });
   });
+  others.forEach(o => Object.entries(o.l || {}).forEach(([k, v]) => {
+    const mi = Number(k);
+    rowsOf(v).filter(r => r.sanpum).forEach(r => {
+      ledgerItems.push({ ...r, _year: o.y, _month: mi, _monthName: label(o.y, mi) });
+    });
+  }));
 
   const total = purchaseItems.length + ledgerItems.length;
   const totalEl = document.getElementById('sanpumTotal');
@@ -2755,7 +2870,7 @@ async function renderSanpumPage() {
       pTbody.innerHTML = `<tr><td colspan="10" class="sanpum-empty">📋 사전품의 필요 항목이 없습니다</td></tr>`;
     } else {
       // 월 → 날짜순 정렬
-      purchaseItems.sort((a,b) => a._month - b._month || a.date.localeCompare(b.date));
+      purchaseItems.sort((a,b) => a._year.localeCompare(b._year) || a._month - b._month || (a.date||'').localeCompare(b.date||''));
       pTbody.innerHTML = purchaseItems.map(r => `<tr>
         <td><span class="sanpum-month-label">${r._monthName}</span></td>
         <td style="font-family:monospace;font-size:12px">${r.date}</td>
@@ -2767,7 +2882,7 @@ async function renderSanpumPage() {
         <td style="text-align:right;font-family:monospace">${r.qty.toLocaleString()}</td>
         <td style="text-align:right;font-family:monospace;font-weight:600">${r.amount.toLocaleString()}</td>
         <td style="text-align:center">
-          <button class="sanpum-resolve-btn" onclick="resolveSanpum('purchase',${r._month},${r.id})">✅ 완료</button>
+          <button class="sanpum-resolve-btn" onclick="resolveSanpum('purchase',${r._month},${r.id},'${r._year}')">✅ 완료</button>
         </td>
       </tr>`).join('');
     }
@@ -2782,7 +2897,7 @@ async function renderSanpumPage() {
     if (!ledgerItems.length) {
       lTbody.innerHTML = `<tr><td colspan="9" class="sanpum-empty">📋 사전품의 필요 항목이 없습니다</td></tr>`;
     } else {
-      ledgerItems.sort((a,b) => a._month - b._month || (a.date||'').localeCompare(b.date||''));
+      ledgerItems.sort((a,b) => a._year.localeCompare(b._year) || a._month - b._month || (a.date||'').localeCompare(b.date||''));
       lTbody.innerHTML = ledgerItems.map(r => `<tr>
         <td><span class="sanpum-month-label">${r._monthName}</span></td>
         <td style="font-family:monospace;font-size:12px">${r.date||''}</td>
@@ -2793,7 +2908,7 @@ async function renderSanpumPage() {
         <td title="${r.desc||''}">${r.desc||''}</td>
         <td>${r.vendor||''}</td>
         <td style="text-align:center">
-          <button class="sanpum-resolve-btn" onclick="resolveSanpum('ledger',${r._month},${r.id})">✅ 완료</button>
+          <button class="sanpum-resolve-btn" onclick="resolveSanpum('ledger',${r._month},${r.id},'${r._year}')">✅ 완료</button>
         </td>
       </tr>`).join('');
     }
@@ -2801,7 +2916,22 @@ async function renderSanpumPage() {
 }
 
 // 사전품의 완료 처리 (해당 월 데이터에서 sanpum 해제)
-async function resolveSanpum(type, month, id) {
+async function resolveSanpum(type, month, id, year) {
+  year = year ? String(year) : YEAR;
+  if (year !== YEAR) {
+    // 보고 있지 않은 연도: 해당 행의 sanpum 값만 DB에서 바로 해제
+    const path = `${type === 'purchase' ? 'purchase' : 'ledger'}/${year}/${month}`;
+    try {
+      const snap = await get(ref(db, path));
+      const val = snap.exists() ? snap.val() : {};
+      const key = Object.keys(val).find(k => val[k] && val[k].id === id);
+      if (key === undefined) return;
+      await set(ref(db, `${path}/${key}/sanpum`), false);
+    } catch(e) { console.error('사전품의 완료 처리 실패:', e); toast('완료 처리에 실패했습니다.', 'err'); return; }
+    await renderSanpumPage();
+    toast('✅ 사전품의 완료 처리되었습니다.', 'ok');
+    return;
+  }
   if (type === 'purchase') {
     const data = localCache[month] || [];
     const row = data.find(r => r.id === id);
@@ -3174,6 +3304,7 @@ async function addRow(){
   const price=parseFloat(document.getElementById('f_price').value)||0;
   const gubun=document.getElementById('f_gubun').value;
   if(!date||!site||!cat||!item||qty<=0){toast('입고일, 사이트, 분류, 품목, 수량을 입력하세요.','err');return;}
+  if(!confirmYearOfDate(date, CM)) return;
   const d=gc();
   d.push({id:Date.now(),date,site,gubun,cat,code,item,unit,qty,price,amount:Math.round(qty*price),d1:false,d2:false,d3:false,d4:false,d5:false});
   await sc2(d);
@@ -3185,7 +3316,7 @@ function resetForm(){
   document.getElementById('f_item_search').value='';
   document.getElementById('f_item_code_key').value='';
   if(!document.getElementById('f_date').value){
-    document.getElementById('f_date').value=new Date().toISOString().split('T')[0];
+    document.getElementById('f_date').value=todayStr();
   }
   const cats=[...new Set(masterData.map(m=>m.cat))].sort();
   document.getElementById('f_cat').innerHTML='<option value="">선택</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
@@ -3553,7 +3684,7 @@ function exportXLSX(){
   if(ws[`I${tr2}`]){ws[`I${tr2}`].t='n';ws[`I${tr2}`].s={...totalStyle,numFmt:Number.isInteger(totalQty)?'#,##0':'#,##0.##'};}
   ws['!autofilter']={ref:'A1:N1'};
   XLSX.utils.book_append_sheet(wb,ws,monthName);
-  XLSX.writeFile(wb,`크래프톤_현지구매_${monthName}.xlsx`);
+  XLSX.writeFile(wb,`크래프톤_현지구매_${YEAR}년_${monthName}.xlsx`);
   toast(`${monthName} Excel 저장 완료`,'ok');
 }
 function exportCSV(){
@@ -3561,13 +3692,13 @@ function exportCSV(){
   const h=['순번','입고일','사이트','구분','분류','상품코드','품목','단위','총입고량','공급단가','총입고금액','지점','구분1','구분2'];
   const rows=data.map((r,i)=>[i+1,r.date,r.site,r.gubun||'',r.cat,r.code||'',r.item,r.unit||'',r.qty,r.price,r.amount,'서초',r.gubun||'',r.cat]);
   const csv='\uFEFF'+[h,...rows].map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
-  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),download:`현지구매_${MONTHS[CM]}.csv`});
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),download:`현지구매_${YEAR}년_${MONTHS[CM]}.csv`});
   a.click();toast('CSV 저장 완료','ok');
 }
 async function backupAll(){
   const all={};
   for(let i=0;i<12;i++){all[i]=ld(i);}
-  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([JSON.stringify(all,null,2)],{type:'application/json'})),download:`현지구매_전체백업_${new Date().toISOString().split('T')[0]}.json`});
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([JSON.stringify(all,null,2)],{type:'application/json'})),download:`현지구매_${YEAR}년_전체백업_${todayStr()}.json`});
   a.click();toast('전체 백업 완료','ok');
 }
 async function importData(){
@@ -3743,18 +3874,8 @@ function setupRealtimeSync() {
     }
   });
 
-  // 현재 월 구매 데이터 실시간 동기화
-  onValue(ref(db, `purchase/${YEAR}/${CM}`), (snap) => {
-    const newData = snap.exists()
-      ? Object.keys(snap.val()).sort((a,b)=>Number(a)-Number(b)).map(k=>snap.val()[k])
-      : [];
-    if (JSON.stringify(newData) !== JSON.stringify(localCache[CM])) {
-      localCache[CM] = newData;
-      renderTable();
-      updateSidebar();
-      renderTabs();
-    }
-  });
+  // 현재 연도·월 구매 데이터 실시간 동기화
+  watchPurchaseMonth(CM);
 }
 
 
@@ -4064,14 +4185,16 @@ async function ensureFixedExpenses(month) {
 }
 
 // ══ 가계부 ════════════════════════════════════════════════════════════════════
-const LYEAR = '2026';
+let LYEAR = YEAR; // 가계부 연도 — 현지구매와 같은 연도 (switchYear에서 함께 바뀜)
 let LCM = new Date().getMonth(); // 현재 월
 let ledgerCache = {}; // 월별 캐시
 
-// Firebase 가계부 경로: /ledger/2026/{month}
+// Firebase 가계부 경로: /ledger/{연도}/{month}
 async function loadLedgerData(month) {
+  const y = LYEAR;
   try {
-    const snap = await get(ref(db, `ledger/${LYEAR}/${month}`));
+    const snap = await get(ref(db, `ledger/${y}/${month}`));
+    if (y !== LYEAR) return [];  // 불러오는 사이 연도가 바뀜
     if (snap.exists()) {
       const val = snap.val();
       ledgerCache[month] = Object.values(val).filter(r => r && r.id);
@@ -4115,7 +4238,8 @@ async function switchLedgerMonth(idx) {
   renderLedgerTabs();
   renderLedgerTable();
   updateLedgerSidebar();
-  document.getElementById('ltblTitle').textContent = MONTHS[idx] + ' 가계부 내역';
+  document.getElementById('ltblTitle').textContent = ledgerTitle(idx);
+  setupLedgerRealtimeSync();
 }
 
 // ── 입력 폼 ──
@@ -4155,6 +4279,7 @@ async function addLedgerRow() {
 
   if (!total || !desc) { toast('Total(VAT포함) 금액과 적요는 필수입니다.', 'err'); return; }
   if (!paytype) { toast('결제유형(세금계산서/법인카드)을 선택하세요.', 'err'); return; }
+  if (!confirmYearOfDate(date, LCM)) return;
 
   registerDocValue(doc);
   const d = glc();
@@ -4173,7 +4298,7 @@ function resetLedgerForm() {
     .forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
   const tf = document.getElementById('lf_taxfree'); if (tf) tf.checked = false;
   if (!document.getElementById('lf_date').value)
-    document.getElementById('lf_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('lf_date').value = todayStr();
 }
 
 // ── 필터 ──
@@ -4507,20 +4632,23 @@ function exportLedgerXLSX() {
   });
 
   XLSX.utils.book_append_sheet(wb, ws, monthName + ' 가계부');
-  XLSX.writeFile(wb, `크래프톤_가계부_${monthName}.xlsx`);
+  XLSX.writeFile(wb, `크래프톤_가계부_${LYEAR}년_${monthName}.xlsx`);
   toast(`${monthName} 가계부 Excel 저장 완료`, 'ok');
 }
 
 // ── 실시간 동기화 ──
+let ledgerUnsubscribe = null;
 function setupLedgerRealtimeSync() {
-  onValue(ref(db, `ledger/${LYEAR}/${LCM}`), (snap) => {
+  if (ledgerUnsubscribe) ledgerUnsubscribe();
+  const y = LYEAR, m = LCM;
+  ledgerUnsubscribe = onValue(ref(db, `ledger/${y}/${m}`), (snap) => {
+    if (y !== LYEAR) return;
     const newData = snap.exists()
       ? Object.values(snap.val()).filter(r => r && r.id)
       : [];
-    if (JSON.stringify(newData) !== JSON.stringify(ledgerCache[LCM])) {
-      ledgerCache[LCM] = newData;
-      renderLedgerTable();
-      updateLedgerSidebar();
+    if (JSON.stringify(newData) !== JSON.stringify(ledgerCache[m])) {
+      ledgerCache[m] = newData;
+      if (m === LCM) { renderLedgerTable(); updateLedgerSidebar(); }
       renderLedgerTabs();
     }
   });
@@ -4528,7 +4656,7 @@ function setupLedgerRealtimeSync() {
 
 
 // 전역 함수 노출 (HTML onclick에서 호출)
-window.switchPage=switchPage; window.switchMonth=switchMonth;
+window.switchPage=switchPage; window.switchMonth=switchMonth; window.switchYear=switchYear;
 window.onSiteChange=onSiteChange; window.onCatChange=onCatChange;
 window.filterItems=filterItems; window.openDropdown=openDropdown;
 window.closeDropdown=closeDropdown; window.selectItem=selectItem;
@@ -4555,6 +4683,7 @@ window.resetLedgerFilter=resetLedgerFilter; window.exportLedgerXLSX=exportLedger
 window.setupLedgerRealtimeSync=setupLedgerRealtimeSync;
 window.syncBrandLedgerEntries=syncBrandLedgerEntries;
 window.toggleLedgerTaxFree=toggleLedgerTaxFree;
+window.calcAmt=calcAmt;
 window.resetPurchaseSort=resetPurchaseSort;
 window.openColSortMenu=openColSortMenu;window.setColSort=setColSort;window.closeColSortMenu=closeColSortMenu;
 
@@ -4653,6 +4782,7 @@ onAuthStateChanged(auth, async (user) => {
 
 window.addEventListener('DOMContentLoaded', async () => {
   showLoading(true);
+  try { renderYearSelect(); } catch(e) { console.error('연도 선택 표시 오류:', e); }
 
   // 1) 현지구매 데이터 로드 (실패해도 다음 단계 진행)
   try {
@@ -4669,7 +4799,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     renderTabs();
     renderTable();
     updateSidebar();
-    document.getElementById('tblTitle').textContent = MONTHS[CM] + ' 구매 내역';
+    document.getElementById('tblTitle').textContent = purchaseTitle(CM);
+    document.getElementById('ltblTitle').textContent = ledgerTitle(LCM);
   } catch(e) {
     console.error('구매 화면 렌더 오류:', e);
   }
