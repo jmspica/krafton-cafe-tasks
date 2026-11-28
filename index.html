@@ -1712,7 +1712,7 @@ tr.sort-active { background:#fffbeb !important; }
     <span id="masterCntBadge" style="font-size:11px;color:#2563eb;background:#eff6ff;padding:2px 9px;border-radius:10px;font-weight:600;border:1px solid #bfdbfe"></span>
     <span style="flex:1"></span>
     <button class="btn btn-secondary" style="font-size:11px" onclick="exportMasterJSON()">📥 JSON 내보내기</button>
-    <button class="btn btn-secondary" style="font-size:11px" onclick="importMasterJSON()">📤 JSON 가져오기</button>
+    <button class="btn btn-secondary" style="font-size:11px" onclick="importMasterJSON()" title="기존 품목은 지우거나 바꾸지 않고, 빈칸 채우기와 새 품목 추가만 합니다">📤 JSON 가져오기 (빈칸만 채움)</button>
   </div>
 
   <div class="master-scroll">
@@ -3124,10 +3124,24 @@ async function deleteAttachment(idx) {
 // ══ 현지구매 → 가계부 자동 합산 연동 (식재 세금계산서) ══════════════════════════
 // 아래 브랜드는 현지구매에서 등록되면 해당 월의 합계가 가계부(세금계산서/식재)에
 // 실시간으로 자동 반영됩니다.
+// ※ 순서가 자동 행 id(-1, -2, …)가 되므로 새 브랜드는 반드시 맨 뒤에 추가 (중간 삽입·삭제 금지)
 const AUTO_SYNC_BRANDS = [
   '이야이야','엠케이펍','네스프레소','비브리브','모모스커피','TWG',
-  '홍쌍리','파미유','엠즈베이커스','타바론','엠케이펍(무알콜)'
+  '홍쌍리','파미유','엠즈베이커스','타바론','엠케이펍(무알콜)',
+  'ABC','더건강한','맥파이앤타이거','언스페셜티','오테라'          // 2026-11 추가
 ];
+// 2026년 11월부터: 위 새 브랜드 추가 + 분류(식재·웰니스·펍·서초주류·네스프레소 등) 상관없이 합산
+// 10월 이전 달은 예전 규칙(기존 11개 브랜드, 분류 '식재'만) 그대로 — 마감된 달 금액이 바뀌지 않도록
+const AUTO_SYNC_RULE_FROM = '2026-11';
+const AUTO_SYNC_NEW_BRANDS = ['ABC','더건강한','맥파이앤타이거','언스페셜티','오테라'];
+function autoSyncRule(month) {
+  const ym = `${LYEAR}-${String(month + 1).padStart(2, '0')}`;
+  const isNew = ym >= AUTO_SYNC_RULE_FROM;
+  return {
+    brands: isNew ? AUTO_SYNC_BRANDS : AUTO_SYNC_BRANDS.filter(b => !AUTO_SYNC_NEW_BRANDS.includes(b)),
+    allCats: isNew,
+  };
+}
 
 function extractBrand(item) {
   return item && item.includes('_') ? item.split('_')[0] : (item || '');
@@ -3142,9 +3156,10 @@ function getAutoBrandId(brand) {
 async function syncBrandLedgerEntries(month) {
   if (ledgerCache[month] === undefined) await loadLedgerData(month);
 
-  const purchaseData = (localCache[month] || []).map(withMasterSync).filter(r => r.cat === '식재');
+  const rule = autoSyncRule(month);
+  const purchaseData = (localCache[month] || []).map(withMasterSync).filter(r => rule.allCats || r.cat === '식재');
   const sums = {};
-  AUTO_SYNC_BRANDS.forEach(b => sums[b] = 0);
+  rule.brands.forEach(b => sums[b] = 0);
   purchaseData.forEach(r => {
     const b = extractBrand(r.item);
     if (sums.hasOwnProperty(b)) sums[b] += r.amount;
@@ -3153,7 +3168,7 @@ async function syncBrandLedgerEntries(month) {
   const data = ledgerCache[month] || [];
   let changed = false;
 
-  AUTO_SYNC_BRANDS.forEach(brand => {
+  rule.brands.forEach(brand => {
     const id = getAutoBrandId(brand);
     const existingIdx = data.findIndex(r => r.id === id);
     const sum = Math.round(sums[brand] || 0);
@@ -3844,16 +3859,58 @@ function exportMasterJSON(){
     download:`마스터_${new Date().toISOString().split('T')[0]}.json`
   });a.click();toast('마스터 JSON 내보내기 완료','ok');
 }
+// 마스터 JSON 가져오기 — 덮어쓰지 않음 (2026-11-28)
+//  · 같은 품목명이 있으면: 비어 있는 칸(코드·단위·단가·분류·사이트·구분·비고)만 채움, 이미 있는 값은 그대로
+//  · 없는 품목이면: 새로 추가
+//  · 기존 품목은 절대 지우지 않음. 가져오기 전에 지금 마스터를 자동으로 백업 파일로 받음
+//  · 파일 형식: 품목 배열 [...] 또는 {"items":[...]}
 function importMasterJSON(){
   const inp=Object.assign(document.createElement('input'),{type:'file',accept:'.json'});
   inp.onchange=e=>{
     const r=new FileReader();
     r.onload=async ev=>{
+      let src;
       try{
-        const d=JSON.parse(ev.target.result);if(!Array.isArray(d))throw new Error();
-        masterData=d.map(m=>{return {...m,remark:m.remark||''};  });
-        await saveMasterToFirebase();renderMasterTable();toast(`${masterData.length}개 항목 가져오기 완료`,'ok');
-      }catch{toast('파일 형식 오류','err');}
+        const d=JSON.parse(ev.target.result);
+        src=Array.isArray(d)?d:(d&&Array.isArray(d.items)?d.items:null);
+        if(!src)throw new Error();
+      }catch{toast('파일 형식 오류','err');return;}
+      const t=v=>String(v??'').trim();
+      const isEmpty=v=>v===undefined||v===null||t(v)==='';
+      const FIELDS=['site','gubun','cat','code','unit','price','remark'];
+      const next=masterData.map(m=>({...m}));
+      const byName=new Map(next.map(m=>[t(m.item),m]));
+      const filled=[], added=[];
+      src.forEach(s=>{
+        if(!s||!t(s.item))return;
+        const cur=byName.get(t(s.item));
+        if(cur){
+          const got=FIELDS.filter(f=>isEmpty(cur[f])&&!isEmpty(s[f]));
+          got.forEach(f=>{cur[f]=(f==='price')?Number(s[f]):s[f];});
+          if(got.length)filled.push(`${t(s.item)} (${got.map(f=>({site:'사이트',gubun:'구분',cat:'분류',code:'코드',unit:'단위',price:'단가',remark:'비고'})[f]).join('·')})`);
+        }else{
+          const m={site:'',gubun:'',cat:'',code:'',item:t(s.item),unit:'',price:0,remark:'',...s};
+          m.item=t(s.item); m.remark=m.remark||'';
+          next.push(m); byName.set(m.item,m); added.push(m.item);
+        }
+      });
+      if(!filled.length&&!added.length){toast('바뀔 내용이 없습니다 (빈칸·새 품목 없음)','ok');return;}
+      const list=(a)=>a.slice(0,15).map(x=>'  · '+x).join('\n')+(a.length>15?`\n  … 외 ${a.length-15}개`:'');
+      const msg=`마스터 가져오기 (기존 값은 바꾸지 않고, 품목도 지우지 않습니다)\n\n`+
+        (filled.length?`빈칸 채움 ${filled.length}개:\n${list(filled)}\n\n`:'')+
+        (added.length?`새 품목 추가 ${added.length}개:\n${list(added)}\n\n`:'')+
+        `진행할까요? (지금 마스터는 백업 파일로 먼저 받아 둡니다)`;
+      if(!confirm(msg))return;
+      // 가져오기 전 백업
+      try{
+        const a=Object.assign(document.createElement('a'),{
+          href:URL.createObjectURL(new Blob([JSON.stringify(masterData,null,2)],{type:'application/json'})),
+          download:`마스터_백업_가져오기전_${todayStr()}.json`});
+        a.click();
+      }catch(e){console.warn('마스터 백업 실패:',e);}
+      masterData=next;
+      await saveMasterToFirebase();renderMasterTable();
+      toast(`빈칸 채움 ${filled.length}개 · 새 품목 ${added.length}개 반영 (총 ${masterData.length}개)`,'ok');
     };r.readAsText(e.target.files[0]);
   };inp.click();
 }
