@@ -3273,11 +3273,19 @@ function selectItem(key){
   document.getElementById('f_price').value=m.price;
   calcAmt();
 }
+// 입력 폼 분류 선택지: 마스터에 있는 분류 + '콜라보'(마스터에 품목이 없어도 항상 선택 가능), 기본 분류 순서로
+const FORM_CAT_ORDER=['네스프레소','펍','서초주류','웰니스','식재','콜라보'];
+function formCatOptions(site){
+  const cats=new Set(masterData.filter(m=>!site||m.site===site).map(m=>m.cat).filter(Boolean));
+  cats.add('콜라보');
+  const rank=c=>{const i=FORM_CAT_ORDER.indexOf(c);return i<0?99:i;};
+  const list=[...cats].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+  return '<option value="">선택</option>'+list.map(c=>`<option value="${c}">${c}</option>`).join('');
+}
 function onSiteChange(){
   const site=document.getElementById('f_site').value;
   document.getElementById('f_gubun').value=site.includes('라운지')?'라운지':site.includes('카페')?'카페':'';
-  const cats=[...new Set(masterData.filter(m=>!site||m.site===site).map(m=>m.cat))].sort();
-  document.getElementById('f_cat').innerHTML='<option value="">선택</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  document.getElementById('f_cat').innerHTML=formCatOptions(site);
   document.getElementById('f_item_search').value='';
   document.getElementById('f_item_code_key').value='';
   clearAuto();
@@ -3320,8 +3328,7 @@ function resetForm(){
   if(!document.getElementById('f_date').value){
     document.getElementById('f_date').value=todayStr();
   }
-  const cats=[...new Set(masterData.map(m=>m.cat))].sort();
-  document.getElementById('f_cat').innerHTML='<option value="">선택</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+  document.getElementById('f_cat').innerHTML=formCatOptions(document.getElementById('f_site').value);
 }
 
 // ══ 체크 / 삭제 ══
