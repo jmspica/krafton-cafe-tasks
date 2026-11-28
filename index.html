@@ -2960,11 +2960,13 @@ async function resolveSanpum(type, month, id, year) {
 
 // ── 마스터 실시간 연동: 구매내역 행에 마스터의 최신 분류/코드/단위/단가 적용 ──
 function getMasterMatch(r) {
+  const byName = masterData.find(m => m.item === r.item) || null;
   if (r.code) {
     const byCode = masterData.find(m => m.code && m.code === r.code);
-    if (byCode) return byCode;
+    // 코드가 다른 품목으로 옮겨 간 경우(예: 9월 해창막걸리 W00145 → 지금은 ABC 코드), 이름이 같은 품목이 있으면 그쪽을 씀
+    if (byCode && (byCode.item === r.item || !byName)) return byCode;
   }
-  return masterData.find(m => m.item === r.item) || null;
+  return byName;
 }
 
 // 원본 행(r)에 마스터 최신값을 덮어씌운 "표시용" 행을 반환 (원본 데이터는 불변)
@@ -2974,7 +2976,7 @@ function withMasterSync(r) {
   if (!m) return r;
   const price  = m.price;
   const amount = Math.round(r.qty * price);
-  return { ...r, cat: m.cat, code: m.code || r.code, unit: m.unit || r.unit, price, amount };
+  return { ...r, site: m.site || r.site, gubun: m.gubun || r.gubun, cat: m.cat, code: m.code || r.code, unit: m.unit || r.unit, price, amount };
 }
 
 
@@ -3806,7 +3808,7 @@ function renderMasterTable(query){
     const origIdx=masterData.indexOf(m);
     return `<tr id="mrow_${origIdx}">
       <td style="text-align:center;color:#aaa;font-size:11px">${i+1}</td>
-      <td><span class="mcat mcat-${m.cat}">${m.cat}</span></td>
+      <td><span class="mcat mcat-${m.cat}">${m.cat}</span><div style="font-size:10px;color:#888;margin-top:2px;text-align:center">${m.gubun||''}</div></td>
       <td style="font-family:monospace;font-size:11px;text-align:center;color:${m.code?'#444':'#e53e3e'}">${m.code||'미등록'}</td>
       <td style="font-weight:500">${m.item}</td>
       <td style="text-align:center;color:#666">${m.unit||''}</td>
@@ -3828,9 +3830,14 @@ function editMasterRow(idx){
   const m=masterData[idx];const row=document.getElementById('mrow_'+idx);if(!row)return;
   row.classList.add('editing');
   const catOpts=CAT_ORDER.map(c=>`<option value="${c}" ${c===m.cat?'selected':''}>${c}</option>`).join('');
+  const gubunNow=m.gubun||((m.site||'').includes('라운지')?'라운지':'카페');
   row.innerHTML=`
     <td style="text-align:center;font-size:13px">✏️</td>
-    <td><select class="edit-sel" id="ei_cat_${idx}">${catOpts}</select></td>
+    <td><select class="edit-sel" id="ei_cat_${idx}">${catOpts}</select>
+      <select class="edit-sel" id="ei_gubun_${idx}" style="margin-top:3px" title="사이트 구분">
+        <option value="카페" ${gubunNow==='카페'?'selected':''}>카페</option>
+        <option value="라운지" ${gubunNow==='라운지'?'selected':''}>라운지</option>
+      </select></td>
     <td><input class="edit-input" id="ei_code_${idx}" value="${m.code||''}" placeholder="코드" style="width:88px"></td>
     <td><input class="edit-input" id="ei_item_${idx}" value="${m.item}" style="min-width:160px"></td>
     <td><input class="edit-input" id="ei_unit_${idx}" value="${m.unit||''}" style="width:45px"></td>
@@ -3854,9 +3861,9 @@ async function saveMasterRow(idx){
   const price=parseFloat(document.getElementById(`ei_price_${idx}`).value)||0;
   const remark=document.getElementById(`ei_remark_${idx}`).value.trim();
   if(!item){toast('품목명을 입력하세요.','err');return;}
-  const LOUNGE=['네스프레소','서초주류','웰니스'];
-  const site=LOUNGE.includes(cat)?'크래프톤서초카페점 라운지':'크래프톤서초카페점 카페';
-  const gubun=LOUNGE.includes(cat)?'라운지':'카페';
+  // 구분(카페/라운지)은 수정 화면에서 직접 고름 (예: 무알콜 맥주 = 라운지·식재)
+  const gubun=document.getElementById(`ei_gubun_${idx}`)?.value==='라운지'?'라운지':'카페';
+  const site=gubun==='라운지'?'크래프톤서초카페점 라운지':'크래프톤서초카페점 카페';
   masterData[idx]={...masterData[idx],site,gubun,cat,code,item,unit,price,remark};
   await saveMasterToFirebase();renderMasterTable();toast('수정 완료','ok');
 }
