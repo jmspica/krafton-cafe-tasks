@@ -1594,7 +1594,14 @@ tr.sort-active { background:#fffbeb !important; }
               <option value="크래프톤서초카페점 카페">카페</option>
             </select>
           </div>
-          <div class="fg"><label>구분</label><input type="text" id="f_gubun" readonly placeholder="자동"></div>
+          <div class="fg"><label>구분</label>
+            <select id="f_gubun" onchange="onGubunChange()" title="사이트를 고르면 자동 — 콜라보 품목은 '콜라보'로 바꿔 주세요">
+              <option value="">자동</option>
+              <option value="카페">카페</option>
+              <option value="라운지">라운지</option>
+              <option value="콜라보">콜라보</option>
+            </select>
+          </div>
           <div class="fg"><label>분류 *</label>
             <select id="f_cat" onchange="onCatChange()"><option value="">선택</option></select>
           </div>
@@ -1658,6 +1665,13 @@ tr.sort-active { background:#fffbeb !important; }
           <option value="서초주류">서초주류</option>
           <option value="펍">펍</option>
           <option value="네스프레소">네스프레소</option>
+        </select>
+        <div class="filter-divider"></div>
+        <label>구분</label>
+        <select class="filter-select" id="flt_gubun" onchange="applyFilter()">
+          <option value="">전체</option>
+          <option value="카페">카페</option>
+          <option value="라운지">라운지</option>
           <option value="콜라보">콜라보</option>
         </select>
         <div class="filter-divider"></div>
@@ -1730,7 +1744,12 @@ tr.sort-active { background:#fffbeb !important; }
         </div>
         <div class="fg">
           <label>구분</label>
-          <input type="text" id="mf_gubun" readonly placeholder="자동">
+          <select id="mf_gubun" title="사이트를 고르면 자동 — 콜라보 품목은 '콜라보'로 바꿔 주세요">
+              <option value="">자동</option>
+              <option value="카페">카페</option>
+              <option value="라운지">라운지</option>
+              <option value="콜라보">콜라보</option>
+            </select>
         </div>
         <div class="fg">
           <label>분류 *</label>
@@ -1741,7 +1760,6 @@ tr.sort-active { background:#fffbeb !important; }
             <option value="서초주류">서초주류</option>
             <option value="펍">펍</option>
             <option value="네스프레소">네스프레소</option>
-            <option value="콜라보">콜라보</option>
           </select>
         </div>
         <div class="fg">
@@ -2140,6 +2158,14 @@ let YEAR = THIS_YEAR;
 let localCache = {};   // 월별 캐시
 let masterData = [];
 
+// 콜라보는 '분류'가 아니라 '구분' (예: 창억떡 = 서초 / 콜라보 / 식재)
+// 예전에 분류=콜라보로 저장된 건은 구분=콜라보 · 분류=식재로 읽음 (저장된 원본은 다음 저장 때 이 형태로 바뀜)
+function normCollab(x) {
+  if (x && x.cat === '콜라보') return { ...x, gubun: '콜라보', cat: '식재' };
+  return x;
+}
+function siteGubun(site) { return (site||'').includes('라운지') ? '라운지' : (site||'').includes('카페') ? '카페' : ''; }
+
 // 마스터 로드 (Firebase 우선, 없으면 MASTER 기본값)
 async function loadMasterData() {
   try {
@@ -2150,7 +2176,8 @@ async function loadMasterData() {
       masterData = Object.keys(val)
         .sort()
         .map(k => val[k])
-        .filter(m => m && m.item);
+        .filter(m => m && m.item)
+        .map(normCollab);
     } else {
       // 최초: MASTER 기본값을 Firebase에 저장
       masterData = MASTER.map(m => ({...m, remark: m.remark||''}));
@@ -2183,7 +2210,7 @@ async function loadMonthData(month) {
       const val = snap.val();
       const arr = Array.isArray(val) ? val : Object.values(val);
       // undefined/null 항목 필터링
-      localCache[month] = arr.filter(r => r && r.id && r.item);
+      localCache[month] = arr.filter(r => r && r.id && r.item).map(normCollab);
     } else {
       localCache[month] = [];
     }
@@ -2236,7 +2263,7 @@ function watchPurchaseMonth(idx) {
     if (y !== YEAR) return;
     const val = snap.exists() ? snap.val() : null;
     const newData = val
-      ? Object.keys(val).sort((a,b)=>Number(a)-Number(b)).map(k=>val[k]).filter(r => r && r.id && r.item)
+      ? Object.keys(val).sort((a,b)=>Number(a)-Number(b)).map(k=>val[k]).filter(r => r && r.id && r.item).map(normCollab)
       : [];
     if (JSON.stringify(newData) !== JSON.stringify(localCache[idx])) {
       localCache[idx] = newData;
@@ -2640,7 +2667,7 @@ function getDefaultSortedPurchase(data) {
   const getBrand = item => item.includes('_') ? item.split('_')[0] : item;
   return [...data].sort((a,b) => {
     // 1) 분류 순서
-    const ca=CAT_SORT[a.cat]??9, cb=CAT_SORT[b.cat]??9;
+    const ca=a.gubun==='콜라보'?5:(CAT_SORT[a.cat]??9), cb=b.gubun==='콜라보'?5:(CAT_SORT[b.cat]??9);
     if(ca!==cb) return ca-cb;
     // 2) 모든 분류에서 브랜드순
     const bc=getBrand(a.item).localeCompare(getBrand(b.item),'ko');
@@ -2971,12 +2998,12 @@ function getMasterMatch(r) {
 
 // 원본 행(r)에 마스터 최신값을 덮어씌운 "표시용" 행을 반환 (원본 데이터는 불변)
 function withMasterSync(r) {
-  if (r.masterLocked) return r; // 사용자가 직접 수정한 건은 마스터 연동 제외
+  if (r.masterLocked) return normCollab(r); // 사용자가 직접 수정한 건은 마스터 연동 제외
   const m = getMasterMatch(r);
-  if (!m) return r;
+  if (!m) return normCollab(r);
   const price  = m.price;
   const amount = Math.round(r.qty * price);
-  return { ...r, site: m.site || r.site, gubun: m.gubun || r.gubun, cat: m.cat, code: m.code || r.code, unit: m.unit || r.unit, price, amount };
+  return normCollab({ ...r, site: m.site || r.site, gubun: m.gubun || r.gubun, cat: m.cat, code: m.code || r.code, unit: m.unit || r.unit, price, amount });
 }
 
 
@@ -3164,7 +3191,7 @@ async function syncBrandLedgerEntries(month) {
   if (ledgerCache[month] === undefined) await loadLedgerData(month);
 
   const rule = autoSyncRule(month);
-  const purchaseData = (localCache[month] || []).map(withMasterSync).filter(r => rule.allCats || r.cat === '식재');
+  const purchaseData = (localCache[month] || []).map(withMasterSync).filter(r => rule.allCats || (r.cat === '식재' && r.gubun !== '콜라보'));
   const sums = {};
   rule.brands.forEach(b => sums[b] = 0);
   purchaseData.forEach(r => {
@@ -3276,6 +3303,8 @@ function filterItems(query){
   let pool=masterData;
   if(site) pool=pool.filter(m=>m.site===site);
   if(cat)  pool=pool.filter(m=>m.cat===cat);
+  const gubun=document.getElementById('f_gubun').value;
+  if(gubun==='콜라보'){const cp=pool.filter(m=>m.gubun==='콜라보'); if(cp.length) pool=cp;}
   if(query.trim()){
     const q=query.trim().toLowerCase();
     pool=pool.filter(m=>m.item.toLowerCase().includes(q)||(m.code&&m.code.toLowerCase().includes(q)));
@@ -3292,7 +3321,7 @@ function selectItem(key){
   document.getElementById('f_item_code_key').value=key;
   document.getElementById('itemDropdown').classList.remove('open');
   document.getElementById('f_site').value=m.site;
-  document.getElementById('f_gubun').value=m.gubun||(m.site.includes('라운지')?'라운지':'카페');
+  document.getElementById('f_gubun').value=m.gubun||siteGubun(m.site);
   const cats=[...new Set(masterData.filter(x=>x.site===m.site).map(x=>x.cat))].sort();
   const catEl=document.getElementById('f_cat');
   catEl.innerHTML='<option value="">선택</option>'+cats.map(c=>`<option value="${c}">${c}</option>`).join('');
@@ -3302,19 +3331,27 @@ function selectItem(key){
   document.getElementById('f_price').value=m.price;
   calcAmt();
 }
-// 입력 폼 분류 선택지: 마스터에 있는 분류 + '콜라보'(마스터에 품목이 없어도 항상 선택 가능), 기본 분류 순서로
-const FORM_CAT_ORDER=['네스프레소','펍','서초주류','웰니스','식재','콜라보'];
+// 입력 폼 분류 선택지: 마스터에 있는 분류 + '식재'(항상 선택 가능), 기본 분류 순서로 — 콜라보는 '구분'에서 고름
+const FORM_CAT_ORDER=['네스프레소','펍','서초주류','웰니스','식재'];
 function formCatOptions(site){
-  const cats=new Set(masterData.filter(m=>!site||m.site===site).map(m=>m.cat).filter(Boolean));
-  cats.add('콜라보');
+  const cats=new Set(masterData.filter(m=>!site||m.site===site).map(m=>m.cat).filter(c=>c&&c!=='콜라보'));
+  cats.add('식재');
   const rank=c=>{const i=FORM_CAT_ORDER.indexOf(c);return i<0?99:i;};
   const list=[...cats].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
   return '<option value="">선택</option>'+list.map(c=>`<option value="${c}">${c}</option>`).join('');
 }
 function onSiteChange(){
   const site=document.getElementById('f_site').value;
-  document.getElementById('f_gubun').value=site.includes('라운지')?'라운지':site.includes('카페')?'카페':'';
+  document.getElementById('f_gubun').value=siteGubun(site);
   document.getElementById('f_cat').innerHTML=formCatOptions(site);
+  document.getElementById('f_item_search').value='';
+  document.getElementById('f_item_code_key').value='';
+  clearAuto();
+}
+function onGubunChange(){
+  // 구분을 콜라보로 바꾸면 분류는 기본 '식재'
+  if(document.getElementById('f_gubun').value==='콜라보'&&!document.getElementById('f_cat').value)
+    document.getElementById('f_cat').value='식재';
   document.getElementById('f_item_search').value='';
   document.getElementById('f_item_code_key').value='';
   clearAuto();
@@ -3341,7 +3378,7 @@ async function addRow(){
   const unit=document.getElementById('f_unit').value;
   const qty=parseFloat(document.getElementById('f_qty').value)||0;
   const price=parseFloat(document.getElementById('f_price').value)||0;
-  const gubun=document.getElementById('f_gubun').value;
+  const gubun=document.getElementById('f_gubun').value||siteGubun(site);
   if(!date||!site||!cat||!item||qty<=0){toast('입고일, 사이트, 분류, 품목, 수량을 입력하세요.','err');return;}
   if(!confirmYearOfDate(date, CM)) return;
   const d=gc();
@@ -3510,20 +3547,21 @@ async function saveDate(id,input){
 }
 
 // ══ 필터 ══
-let activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',item:''};
+let activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',gubun:'',item:''};
 function applyFilter(){
   activeFilter={
     dateFrom:document.getElementById('flt_dateFrom')?.value||'',
     dateTo:document.getElementById('flt_dateTo')?.value||'',
     site:document.getElementById('flt_site')?.value||'',
     cat:document.getElementById('flt_cat')?.value||'',
+    gubun:document.getElementById('flt_gubun')?.value||'',
     item:(document.getElementById('flt_item')?.value||'').toLowerCase().trim(),
   };renderTable();
 }
 function resetFilter(){
   ['flt_dateFrom','flt_dateTo','flt_item'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  ['flt_site','flt_cat'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',item:''};renderTable();
+  ['flt_site','flt_cat','flt_gubun'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',gubun:'',item:''};renderTable();
 }
 function getFilteredData(){
   // 마스터 최신값(분류/코드/단위/단가) 실시간 반영
@@ -3533,6 +3571,7 @@ function getFilteredData(){
   if(f.dateTo)   data=data.filter(r=>r.date<=f.dateTo);
   if(f.site)     data=data.filter(r=>r.site===f.site);
   if(f.cat)      data=data.filter(r=>r.cat===f.cat);
+  if(f.gubun)    data=data.filter(r=>r.gubun===f.gubun);
   if(f.item)     data=data.filter(r=>r.item.toLowerCase().includes(f.item));
   return data;
 }
@@ -3587,7 +3626,7 @@ function renderTable(){
       </td>
       <td class="center" style="font-family:monospace;font-size:13px;cursor:pointer;text-decoration:underline dotted #aaa" title="클릭하여 날짜 수정" onclick="editDate(${r.id},this)" style="font-size:13px">${r.date}</td>
       <td style="font-size:13px;white-space:nowrap">${r.site}</td>
-      <td class="center" style="font-size:13px;white-space:nowrap">${r.gubun||''}</td>
+      <td class="center${r.gubun==='콜라보'?' cat-cell-콜라보':''}" style="font-size:13px;white-space:nowrap">${r.gubun||''}</td>
       <td class="cat-cell-${r.cat}">${r.cat}</td>
       <td class="code" style="cursor:pointer;text-decoration:underline dotted #aaa" title="${r.masterLocked?'🔒 이 건은 직접 수정되어 마스터 변경과 무관하게 고정됨. 더블클릭하면 마스터와 다시 연동':'클릭하여 상품코드 수정'}" onclick="editCode(${r.id},this)" ondblclick="${r.masterLocked?`unlockMasterSync(${r.id})`:''}">${r.masterLocked?'🔒 ':''}${r.code||''}</td>
       <td style="font-size:13px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;text-decoration:underline dotted #aaa" title="${r.masterLocked?'🔒 이 건은 직접 수정되어 마스터 변경과 무관하게 고정됨. 더블클릭하면 마스터와 다시 연동':r.item+' (클릭하여 수정)'}" onclick="editItem(${r.id},this)" ondblclick="${r.masterLocked?`unlockMasterSync(${r.id})`:''}">${r.masterLocked?'🔒 ':''}${r.item}</td>
@@ -3658,7 +3697,7 @@ function exportXLSX(){
   const CAT_SORT_X={'네스프레소':0,'펍':1,'서초주류':2,'웰니스':3,'식재':4,'콜라보':5};
   const getBrandX=item=>item.includes('_')?item.split('_')[0]:item;
   const sorted=[...data].sort((a,b)=>{
-    const catA=CAT_SORT_X[a.cat]??9, catB=CAT_SORT_X[b.cat]??9;
+    const catA=a.gubun==='콜라보'?5:(CAT_SORT_X[a.cat]??9), catB=b.gubun==='콜라보'?5:(CAT_SORT_X[b.cat]??9);
     if(catA!==catB) return catA-catB;
     const bc=getBrandX(a.item).localeCompare(getBrandX(b.item),'ko');
     if(bc!==0) return bc;
@@ -3758,11 +3797,11 @@ async function importData(){
 }
 
 // ══ 마스터 관리 ══
-const CAT_ORDER=['식재','웰니스','서초주류','펍','네스프레소','콜라보'];
+const CAT_ORDER=['식재','웰니스','서초주류','펍','네스프레소'];
 let masterSearchQuery = '';
 function onMfSiteChange(){
   const site=document.getElementById('mf_site').value;
-  document.getElementById('mf_gubun').value=site.includes('라운지')?'라운지':site.includes('카페')?'카페':'';
+  document.getElementById('mf_gubun').value=siteGubun(site);
 }
 async function addMasterItem(){
   const site=document.getElementById('mf_site').value.trim();
@@ -3772,7 +3811,7 @@ async function addMasterItem(){
   const unit=document.getElementById('mf_unit').value.trim()||'EA';
   const price=parseFloat(document.getElementById('mf_price').value)||0;
   const remark=document.getElementById('mf_remark').value.trim();
-  const gubun=document.getElementById('mf_gubun').value;
+  const gubun=document.getElementById('mf_gubun').value||siteGubun(site);
   if(!site||!cat||!item){toast('사이트, 분류, 품목명은 필수입니다.','err');return;}
   if(masterData.find(m=>m.item===item&&m.cat===cat)){toast('이미 등록된 품목입니다.','err');return;}
   masterData.push({site,gubun,cat,code,item,unit,price,remark});
@@ -3796,7 +3835,8 @@ function renderMasterTable(query){
   let data=[...masterData];
   if(q)data=data.filter(m=>m.item.toLowerCase().includes(q)||(m.code&&m.code.toLowerCase().includes(q)));
   data.sort((a,b)=>{
-    const ci=CAT_ORDER.indexOf(a.cat)-CAT_ORDER.indexOf(b.cat);
+    const rk=x=>x.gubun==='콜라보'?CAT_ORDER.length:CAT_ORDER.indexOf(x.cat);
+    const ci=rk(a)-rk(b);
     return ci!==0?ci:(a.code||'zzz').localeCompare(b.code||'zzz');
   });
   const badge=document.getElementById('masterCntBadge');
@@ -3808,7 +3848,7 @@ function renderMasterTable(query){
     const origIdx=masterData.indexOf(m);
     return `<tr id="mrow_${origIdx}">
       <td style="text-align:center;color:#aaa;font-size:11px">${i+1}</td>
-      <td><span class="mcat mcat-${m.cat}">${m.cat}</span><div style="font-size:10px;color:#888;margin-top:2px;text-align:center">${m.gubun||''}</div></td>
+      <td><span class="mcat mcat-${m.cat}">${m.cat}</span><div style="font-size:10px;margin-top:2px;text-align:center;${m.gubun==='콜라보'?'color:#c2410c;font-weight:700':'color:#888'}">${m.gubun||''}</div></td>
       <td style="font-family:monospace;font-size:11px;text-align:center;color:${m.code?'#444':'#e53e3e'}">${m.code||'미등록'}</td>
       <td style="font-weight:500">${m.item}</td>
       <td style="text-align:center;color:#666">${m.unit||''}</td>
@@ -3837,6 +3877,7 @@ function editMasterRow(idx){
       <select class="edit-sel" id="ei_gubun_${idx}" style="margin-top:3px" title="사이트 구분">
         <option value="카페" ${gubunNow==='카페'?'selected':''}>카페</option>
         <option value="라운지" ${gubunNow==='라운지'?'selected':''}>라운지</option>
+        <option value="콜라보" ${gubunNow==='콜라보'?'selected':''}>콜라보</option>
       </select></td>
     <td><input class="edit-input" id="ei_code_${idx}" value="${m.code||''}" placeholder="코드" style="width:88px"></td>
     <td><input class="edit-input" id="ei_item_${idx}" value="${m.item}" style="min-width:160px"></td>
@@ -3861,9 +3902,10 @@ async function saveMasterRow(idx){
   const price=parseFloat(document.getElementById(`ei_price_${idx}`).value)||0;
   const remark=document.getElementById(`ei_remark_${idx}`).value.trim();
   if(!item){toast('품목명을 입력하세요.','err');return;}
-  // 구분(카페/라운지)은 수정 화면에서 직접 고름 (예: 무알콜 맥주 = 라운지·식재)
-  const gubun=document.getElementById(`ei_gubun_${idx}`)?.value==='라운지'?'라운지':'카페';
-  const site=gubun==='라운지'?'크래프톤서초카페점 라운지':'크래프톤서초카페점 카페';
+  // 구분(카페/라운지/콜라보)은 수정 화면에서 직접 고름 (예: 무알콜 맥주 = 라운지·식재, 창억떡 = 콜라보·식재)
+  const gsel=document.getElementById(`ei_gubun_${idx}`)?.value;
+  const gubun=gsel==='라운지'?'라운지':gsel==='콜라보'?'콜라보':'카페';
+  const site=gubun==='라운지'?'크래프톤서초카페점 라운지':gubun==='콜라보'?(masterData[idx].site||'크래프톤서초카페점 카페'):'크래프톤서초카페점 카페';
   masterData[idx]={...masterData[idx],site,gubun,cat,code,item,unit,price,remark};
   await saveMasterToFirebase();renderMasterTable();toast('수정 완료','ok');
 }
@@ -3908,7 +3950,7 @@ function importMasterJSON(){
           got.forEach(f=>{cur[f]=(f==='price')?Number(s[f]):s[f];});
           if(got.length)filled.push(`${t(s.item)} (${got.map(f=>({site:'사이트',gubun:'구분',cat:'분류',code:'코드',unit:'단위',price:'단가',remark:'비고'})[f]).join('·')})`);
         }else{
-          const m={site:'',gubun:'',cat:'',code:'',item:t(s.item),unit:'',price:0,remark:'',...s};
+          const m=normCollab({site:'',gubun:'',cat:'',code:'',item:t(s.item),unit:'',price:0,remark:'',...s});
           m.item=t(s.item); m.remark=m.remark||'';
           next.push(m); byName.set(m.item,m); added.push(m.item);
         }
@@ -3948,7 +3990,7 @@ function setupRealtimeSync() {
   onValue(ref(db, 'master'), (snap) => {
     if (snap.exists()) {
       const val = snap.val();
-      const newMaster = Object.keys(val).sort().map(k => val[k]).filter(m => m && m.item);
+      const newMaster = Object.keys(val).sort().map(k => val[k]).filter(m => m && m.item).map(normCollab);
       // 내용이 다를 때만 업데이트 (무한루프 방지)
       if (JSON.stringify(newMaster) !== JSON.stringify(masterData)) {
         masterData = newMaster;
@@ -4742,7 +4784,7 @@ function setupLedgerRealtimeSync() {
 
 // 전역 함수 노출 (HTML onclick에서 호출)
 window.switchPage=switchPage; window.switchMonth=switchMonth; window.switchYear=switchYear;
-window.onSiteChange=onSiteChange; window.onCatChange=onCatChange;
+window.onSiteChange=onSiteChange; window.onCatChange=onCatChange; window.onGubunChange=onGubunChange;
 window.filterItems=filterItems; window.openDropdown=openDropdown;
 window.closeDropdown=closeDropdown; window.selectItem=selectItem;
 window.addRow=addRow; window.resetForm=resetForm;
