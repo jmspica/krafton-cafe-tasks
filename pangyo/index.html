@@ -1782,7 +1782,7 @@ tr.sort-active { background:#fffbeb !important; }
       </div>
       <div class="mf-remark">
         <div class="fg">
-          <label>📌 현지구매 사전품의 / 비고</label>
+          <label>📌 내 매장 비고 (사전품의 / 구매 조건 등 — 다른 매장 비고는 목록에서 바로 입력)</label>
           <input type="text" id="mf_remark" placeholder="사전품의 내용, 구매 조건, 메모 등">
         </div>
         <button class="btn btn-primary" onclick="addMasterItem()" style="flex-shrink:0;height:32px">✚ 등록</button>
@@ -1808,7 +1808,10 @@ tr.sort-active { background:#fffbeb !important; }
               <th style="min-width:200px">품목명</th>
               <th style="width:55px">단위</th>
               <th style="width:95px">공급단가</th>
-              <th style="min-width:200px">📌 사전품의 / 비고</th>
+              <th class="mr-head" data-sid="seocho" style="min-width:130px"></th>
+              <th class="mr-head" data-sid="yeoksam" style="min-width:130px"></th>
+              <th class="mr-head" data-sid="west" style="min-width:130px"></th>
+              <th class="mr-head" data-sid="pangyo" style="min-width:130px"></th>
               <th style="width:60px" title="현지구매 필요 항목 체크">구매필요</th>
               <th style="width:88px">작업</th>
             </tr>
@@ -2011,7 +2014,8 @@ tr.sort-active { background:#fffbeb !important; }
                 <th style="width:130px">세금계산서/법인카드</th>
                 <th style="width:80px">청구여부</th>
                 <th style="width:44px" title="영수증/거래내역서 첨부">첨부</th>
-                <th style="width:50px">사전품의</th>
+                <th style="width:58px" title="세금계산서 발행 여부 (세금계산서 건만)">세금계산서<br>발행</th>
+                <th style="width:46px" title="품의 상신 여부">상신</th>
                 <th style="width:36px">삭제</th>
               </tr>
             </thead>
@@ -2031,9 +2035,10 @@ tr.sort-active { background:#fffbeb !important; }
   <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
     <div>
       <div style="font-size:16px; font-weight:700; color:#1a3a5c;">📋 사전품의 현황</div>
-      <div style="font-size:12px; color:#888; margin-top:2px;">품의 필요로 표시된 항목을 한눈에 확인하세요</div>
+      <div style="font-size:12px; color:#888; margin-top:2px;">고른 달에 품의 필요로 표시한 현지구매 항목만 보여줍니다 (지난달 건은 안 나옴)</div>
     </div>
     <div style="display:flex; gap:8px; align-items:center;">
+      <select id="sanpumMonthSel" class="filter-sel" onchange="setSanpumMonth(this.value)" style="font-size:12px;padding:4px 8px;border:1px solid #dde3ea;border-radius:6px"></select>
       <span id="sanpumTotal" style="font-size:12px; color:#92400e; background:#fef3c7; padding:4px 12px; border-radius:10px; font-weight:600; border:1px solid #fde68a;"></span>
       <button class="btn btn-secondary" style="font-size:11px" onclick="renderSanpumPage()">🔄 새로고침</button>
     </div>
@@ -2044,8 +2049,6 @@ tr.sort-active { background:#fffbeb !important; }
     <div class="sanpum-section-title">
       📦 현지구매 사전품의
       <span class="s-badge" id="sanpumPurchaseCnt">0건</span>
-      <span style="flex:1"></span>
-      <span style="font-size:11px; color:#888;">클릭하면 해당 월로 이동</span>
     </div>
     <div class="sanpum-tbl-wrap" id="sanpumPurchaseWrap">
       <table>
@@ -2068,31 +2071,6 @@ tr.sort-active { background:#fffbeb !important; }
     </div>
   </div>
 
-  <!-- 가계부 사전품의 -->
-  <div style="background:#fff; border:1px solid #dde3ea; border-radius:8px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.05);">
-    <div class="sanpum-section-title">
-      📒 가계부 사전품의
-      <span class="s-badge" id="sanpumLedgerCnt">0건</span>
-    </div>
-    <div class="sanpum-tbl-wrap" id="sanpumLedgerWrap">
-      <table>
-        <thead>
-          <tr>
-            <th style="width:80px">월</th>
-            <th style="width:100px">날짜</th>
-            <th style="width:100px" class="right">금액</th>
-            <th style="width:110px" class="right">Total</th>
-            <th style="min-width:140px">계정명</th>
-            <th style="width:70px">구분</th>
-            <th style="min-width:200px">적요</th>
-            <th style="min-width:140px">가맹점명</th>
-            <th style="width:90px">처리</th>
-          </tr>
-        </thead>
-        <tbody id="sanpumLedgerTbody"></tbody>
-      </table>
-    </div>
-  </div>
 
 </div><!-- /appSanpum -->
 
@@ -2124,7 +2102,7 @@ tr.sort-active { background:#fffbeb !important; }
 <script type="module">
 // ── Firebase SDK ──────────────────────────────────────────────────────────────
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set, get, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, get, onValue, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const firebaseConfig = {
@@ -2156,9 +2134,9 @@ let CM=new Date().getMonth();
 const FIRST_YEAR = 2026;                       // 데이터가 시작된 해
 const THIS_YEAR = String(Math.max(new Date().getFullYear(), FIRST_YEAR));
 let YEAR = THIS_YEAR;
-// ── 매장 설정 (make_store_copies.py가 생성) ──
+// ── 매장 설정 (매장 파일은 make_store_copies.py가 이 줄을 바꿔서 생성) ──
 const STORE_ID = 'pangyo', STORE_NAME = '판교';
-const DBP = 'stores/pangyo/';   // 이 매장 데이터 경로 접두어
+const DBP = 'stores/pangyo/';   // 이 매장 데이터 경로 접두어 ('' = 루트, 다른 매장 = stores/{id}/)
 let localCache = {};   // 월별 캐시
 let masterData = [];
 
@@ -2170,39 +2148,140 @@ function normCollab(x) {
 }
 function siteGubun(site) { return (site||'').includes('라운지') ? '라운지' : (site||'').includes('카페') ? '카페' : ''; }
 
-// 마스터 로드 (Firebase 우선, 없으면 MASTER 기본값)
+// ══ 공유 마스터 (4개 매장 공용) ═══════════════════════════════════════════
+// DB 'master' 하나를 네 매장이 같이 씀. 저장은 판교 표기(크래프톤판교카페점 / 판교주류),
+// 각 매장은 읽을 때 자기 매장명으로, 저장할 때 판교 표기로 바꿈.
+// 품목마다 uid가 있고, 저장은 바뀐 품목만 트랜잭션으로 반영 → 다른 매장이 동시에 고쳐도 서로 지우지 않음.
+// '구매필요' 표시는 매장별: stores/{매장id}/masterNeeded/{uid}
+const SHARED_MASTER_PATH = 'master';
+const MP = 'stores/' + STORE_ID + '/';           // 매장별 마스터 부가정보 경로
+const SEO = '서' + '초';
+// 비고는 매장별 칸: 판교 = remark(기존 칸), 다른 매장 = remark_{매장id}
+const ALL_STORES = [['seocho', SEO], ['yeoksam', '역삼'], ['west', '웨스트'], ['pangyo', '판교']];
+const remarkKey = sid => sid === 'seocho' ? 'remark' : 'remark_' + sid;
+const MY_REMARK = remarkKey(STORE_ID);
+const _swapName = (v, from, to) => typeof v === 'string'
+  ? v.split('크래프톤' + from + '카페점').join('크래프톤' + to + '카페점').split(from + '주류').join(to + '주류') : v;
+const toLocalM  = m => STORE_NAME === SEO ? m : { ...m, site: _swapName(m.site, SEO, STORE_NAME), cat: _swapName(m.cat, SEO, STORE_NAME) };
+const toSharedM = m => STORE_NAME === SEO ? m : { ...m, site: _swapName(m.site, STORE_NAME, SEO), cat: _swapName(m.cat, STORE_NAME, SEO) };
+const _mKeyNum = k => { const n = parseInt(String(k).split('_')[1], 10); return isNaN(n) ? 1e9 : n; };
+function _hash36(s) { let h = 5381; for (const c of String(s)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); }
+const newMasterUid = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// DB 값 → 배열 (키 숫자순). uid 없는 옛 품목은 품목명·분류로 정해지는 uid를 붙임 (어느 매장에서 읽어도 같은 값)
+function sharedArr(val) {
+  if (!val || typeof val !== 'object') return [];
+  const seen = new Set();
+  return Object.keys(val).sort((a, b) => _mKeyNum(a) - _mKeyNum(b) || a.localeCompare(b))
+    .map(k => val[k]).filter(m => m && m.item)
+    .map(m => {
+      if (m.uid) { seen.add(m.uid); return m; }
+      let u = 'n' + _hash36(String(m.item).trim() + '|' + (m.cat || '')), i = 2;
+      while (seen.has(u)) u = u.replace(/_\d+$/, '') + '_' + (i++);
+      seen.add(u);
+      return { ...m, uid: u };
+    });
+}
+const sharedObj = arr => { const o = {}; arr.forEach((m, i) => { o['item_' + i] = JSON.parse(JSON.stringify(m)); }); return o; };
+function cleanShared(m) {
+  const s = JSON.parse(JSON.stringify(toSharedM(m)));
+  delete s.purchaseNeeded;
+  return s;
+}
+const stableStr = o => JSON.stringify(o, Object.keys(o).sort());
+
+let masterServer = [];      // 마지막으로 받은 공유 마스터 (판교 표기)
+let masterNeeded = {};      // 이 매장의 구매필요 {uid: true}
+let masterReady = false;    // 공유 마스터를 한 번이라도 읽었는지 (못 읽었으면 저장 막음)
+
+function buildLocalMaster() {
+  masterData = masterServer.map(m => normCollab(toLocalM({ ...m, purchaseNeeded: !!masterNeeded[m.uid] })));
+}
+
+// 1회 정리: ① 옛 품목에 uid 저장 ② 판교: 마스터에 있던 구매필요 표시를 판교 전용으로 옮김
+//          ③ 다른 매장: 그동안 매장별로 쓰던 마스터(stores/{id}/master)의 새 품목·빈칸을 공유 마스터에 합침
+async function migrateSharedMaster() {
+  const snap = await get(ref(db,SHARED_MASTER_PATH));
+  if (!snap.exists()) return;
+  const raw = Object.values(snap.val() || {}).filter(m => m && m.item);
+  const isSeo = STORE_ID === 'seocho';
+  let moveFlags = false;
+  if (isSeo) moveFlags = !(await get(ref(db,MP + 'masterNeededMigrated'))).exists();
+  const needUid = raw.some(m => !m.uid);
+  const hasFlags = raw.some(m => 'purchaseNeeded' in m);
+  if (needUid || (moveFlags && hasFlags)) {
+    let flags = {};
+    await runTransaction(ref(db,SHARED_MASTER_PATH), cur => {
+      if (cur === null) return cur;
+      flags = {};
+      const arr = sharedArr(cur).map(m => {
+        if (moveFlags && 'purchaseNeeded' in m) {
+          if (m.purchaseNeeded) flags[m.uid] = true;
+          const { purchaseNeeded, ...rest } = m; return rest;
+        }
+        return m;
+      });
+      return sharedObj(arr);
+    });
+    if (moveFlags && Object.keys(flags).length) await update(ref(db,MP + 'masterNeeded'), flags);
+  }
+  if (moveFlags) await set(ref(db,MP + 'masterNeededMigrated'), new Date().toISOString());
+
+  if (!isSeo && !(await get(ref(db,MP + 'masterMerged'))).exists()) {
+    const legacy = await get(ref(db,MP + 'master'));
+    let added = 0, filled = 0;
+    if (legacy.exists()) {
+      const items = sharedArr(legacy.val()).map(m => {
+        const s = toSharedM(normCollab(m));
+        const r = s.remark || ''; delete s.remark; s[MY_REMARK] = r;   // 매장 비고 → 이 매장 칸
+        return s;
+      });
+      const t = v => String(v ?? '').trim();
+      const empty = (f, v) => f === 'price' ? !Number(v) : t(v) === '';
+      const FIELDS = ['site', 'gubun', 'cat', 'code', 'unit', 'price', MY_REMARK];
+      const res = await runTransaction(ref(db,SHARED_MASTER_PATH), cur => {
+        if (cur === null) return cur;
+        added = 0; filled = 0;
+        const arr = sharedArr(cur);
+        const byName = new Map(arr.map(m => [t(m.item), m]));
+        items.forEach(s => {
+          const c = byName.get(t(s.item));
+          if (c) {
+            FIELDS.forEach(f => { if (empty(f, c[f]) && !empty(f, s[f])) { c[f] = f === 'price' ? Number(s[f]) : s[f]; filled++; } });
+          } else {
+            const { purchaseNeeded, ...n } = s;
+            n.uid = newMasterUid();
+            arr.push(n); byName.set(t(n.item), n); added++;
+          }
+        });
+        return sharedObj(arr);
+      });
+      // 매장에서 표시해 둔 구매필요는 이 매장 것으로 옮김
+      const merged = sharedArr(res.snapshot.val());
+      const byName = new Map(merged.map(m => [t(m.item), m.uid]));
+      const flags = {};
+      items.filter(s => s.purchaseNeeded).forEach(s => { const u = byName.get(t(s.item)); if (u) flags[u] = true; });
+      if (Object.keys(flags).length) await update(ref(db,MP + 'masterNeeded'), flags);
+    }
+    // 옛 매장 마스터(stores/{id}/master)는 지우지 않고 백업으로 남겨 둠
+    await set(ref(db,MP + 'masterMerged'), { at: new Date().toISOString(), added, filled });
+    if (added || filled) console.log(`[${STORE_NAME}] 매장 마스터 → 공유 마스터: 새 품목 ${added}개, 빈칸 ${filled}개`);
+  }
+}
+
+// 마스터 로드 (공유 마스터 우선, DB가 비어 있으면 MASTER 기본값)
 async function loadMasterData() {
   try {
-    const snap = await get(ref(db, DBP+'master'));
+    try { await migrateSharedMaster(); } catch (e) { console.warn('공유 마스터 정리 실패 (다음 접속 때 다시 시도):', e); }
+    const [snap, need] = await Promise.all([get(ref(db,SHARED_MASTER_PATH)), get(ref(db,MP + 'masterNeeded'))]);
+    masterNeeded = need.exists() ? (need.val() || {}) : {};
+    masterReady = true;
     if (snap.exists()) {
-      const val = snap.val();
-      // 키 정렬해서 순서 보장
-      masterData = Object.keys(val)
-        .sort()
-        .map(k => val[k])
-        .filter(m => m && m.item)
-        .map(normCollab);
+      masterServer = sharedArr(snap.val());
+      buildLocalMaster();
     } else {
-      // 새 매장 최초 실행: 서초 마스터(루트 'master')를 복사 — 사이트명·주류 분류는 이 매장 이름으로 변환
-      let seeded = false;
-      try {
-        const src = await get(ref(db, 'master'));
-        if (src.exists()) {
-          const conv = m => JSON.parse(JSON.stringify(m)
-            .split('크래프톤'+'서초'+'카페점').join('크래프톤'+STORE_NAME+'카페점')
-            .split('서초'+'주류').join(STORE_NAME+'주류'));
-          const obj = {};
-          Object.entries(src.val()).forEach(([k, m]) => { if (m && m.item) obj[k] = normCollab(conv(m)); });
-          await set(ref(db, DBP+'master'), obj);
-          masterData = Object.keys(obj).sort().map(k => obj[k]);
-          seeded = true;
-          console.log(`[${STORE_NAME}] 서초 마스터 ${masterData.length}개 복사 완료`);
-        }
-      } catch(e) { console.warn('서초 마스터 복사 실패, 기본 목록 사용:', e); }
-      if (!seeded) {
-        masterData = MASTER.map(m => ({...m, remark: m.remark||''}));
-        await saveMasterToFirebase();
-      }
+      masterServer = [];
+      masterData = MASTER.map(m => ({...m, remark: m.remark||''}));
+      await saveMasterToFirebase();
     }
   } catch(e) {
     console.warn('Firebase 마스터 로드 실패, 로컬 사용:', e);
@@ -2210,13 +2289,46 @@ async function loadMasterData() {
   }
 }
 
+// 마스터 저장: 바뀐 품목만 공유 마스터에 반영 (추가·수정·삭제), 구매필요는 매장별로 저장
 async function saveMasterToFirebase() {
+  if (!masterReady) { toast('마스터를 아직 불러오지 못해 저장하지 않았습니다. 새로고침해 주세요.', 'err'); return; }
   try {
-    // 배열 인덱스를 명시적 키로 저장
-    const obj = {};
-    masterData.forEach((m, i) => { obj['item_' + i] = m; });
-    await set(ref(db, DBP+'master'), obj);
-  } catch(e) { console.error('마스터 저장 실패:', e); }
+    masterData.forEach(m => { if (!m.uid) m.uid = newMasterUid(); });
+    const after = masterData.map(cleanShared);
+    const beforeObj = new Map(masterServer.map(m => [m.uid, m]));
+    const afterIds = new Set(after.map(m => m.uid));
+    // 품목별로 바뀐 칸만: {uid, set:{칸:값}, del:[칸]} / 새 품목은 full
+    const upserts = [];
+    after.forEach(m => {
+      const b = beforeObj.get(m.uid);
+      if (!b) { upserts.push({ uid: m.uid, full: m }); return; }
+      const setF = {}, del = [];
+      Object.keys(m).forEach(k => { if (JSON.stringify(m[k]) !== JSON.stringify(b[k])) setF[k] = m[k]; });
+      Object.keys(b).forEach(k => { if (!(k in m)) del.push(k); });
+      if (Object.keys(setF).length || del.length) upserts.push({ uid: m.uid, set: setF, del });
+    });
+    const removes = new Set(masterServer.filter(m => !afterIds.has(m.uid)).map(m => m.uid));
+    const needUpd = {};
+    masterData.forEach(m => { if (!!m.purchaseNeeded !== !!masterNeeded[m.uid]) needUpd[m.uid] = m.purchaseNeeded ? true : null; });
+    removes.forEach(u => { if (masterNeeded[u]) needUpd[u] = null; });
+    if (upserts.length || removes.size) {
+      const res = await runTransaction(ref(db,SHARED_MASTER_PATH), cur => {
+        let arr = sharedArr(cur).filter(m => !removes.has(m.uid));
+        upserts.forEach(u => {
+          const i = arr.findIndex(m => m.uid === u.uid);
+          if (u.full) { if (i >= 0) arr[i] = { ...arr[i], ...u.full }; else arr.push(u.full); return; }
+          if (i < 0) return;   // 그사이 다른 매장에서 삭제된 품목
+          const n = { ...arr[i], ...u.set }; u.del.forEach(k => delete n[k]); arr[i] = n;
+        });
+        return sharedObj(arr);
+      });
+      if (res.committed) masterServer = sharedArr(res.snapshot.val());
+    }
+    if (Object.keys(needUpd).length) {
+      await update(ref(db,MP + 'masterNeeded'), needUpd);
+      Object.entries(needUpd).forEach(([k, v]) => { if (v) masterNeeded[k] = true; else delete masterNeeded[k]; });
+    }
+  } catch(e) { console.error('마스터 저장 실패:', e); toast('마스터 저장에 실패했습니다. 새로고침 후 다시 시도해 주세요.', 'err'); }
   // 같은 세션에서도 현지구매 화면에 즉시 반영 (분류/코드/단위/단가 실시간 연동)
   if (document.getElementById('tbody')) { renderTable(); updateSidebar(); }
 }
@@ -2444,6 +2556,15 @@ async function toggleSanpum(id) {
 }
 
 // ══ 사전품의 토글 (가계부) ════════════════════════════════════════════════════
+// ── 가계부 체크 (세금계산서 발행 taxIssued · 상신 submitted) ──
+async function toggleLedgerCk(id, key) {
+  const data = glc(), row = data.find(r => r.id === id);
+  if (!row) return;
+  row[key] = !row[key];
+  await slc(data);
+  renderLedgerTable();
+}
+
 async function toggleLedgerSanpum(id) {
   const data = glc(), row = data.find(r => r.id === id);
   if (!row) return;
@@ -2858,111 +2979,44 @@ function moveLedgerRow()   {}
 
 
 // ══ 사전품의 페이지 ══════════════════════════════════════════════════════════
+// 고른 달(기본: 지금 보고 있는 달 = 이번 달)에 '필요'로 표시된 현지구매 건만 보여줌. 지난달 건은 안 나옴.
+let sanpumMonth = null;   // null이면 현지구매 탭에서 보고 있는 달(CM)
+function setSanpumMonth(v) { sanpumMonth = Number(v); renderSanpumPage(); }
 async function renderSanpumPage() {
-  // 모든 월 데이터 로드 (아직 캐시 없는 월)
-  await Promise.all(MONTHS.map((_,i) => loadMonthData(i)));
-  await Promise.all(MONTHS.map((_,i) => loadLedgerData(i)));
+  const mi = sanpumMonth === null ? CM : sanpumMonth;
+  await loadMonthData(mi);
+  const sel = document.getElementById('sanpumMonthSel');
+  if (sel) sel.innerHTML = MONTHS.map((m, i) => `<option value="${i}" ${i === mi ? 'selected' : ''}>${YEAR}년 ${m}</option>`).join('');
 
-  // 사전품의는 연도와 상관없이 모두 모아 보여줌 (보고 있지 않은 연도는 DB에서 바로 읽음)
-  const years = yearList();
-  const multi = years.length > 1;
-  const label = (y, mi) => (multi ? `${y}년 ` : '') + MONTHS[mi];
-  const otherYears = years.filter(y => y !== YEAR);
-  const others = await Promise.all(otherYears.map(async y => {
-    try {
-      const [p, l] = await Promise.all([get(ref(db, DBP+`purchase/${y}`)), get(ref(db, DBP+`ledger/${y}`))]);
-      return { y, p: p.exists() ? p.val() : {}, l: l.exists() ? l.val() : {} };
-    } catch(e) { console.warn(`${y}년 사전품의 로드 실패:`, e); return { y, p: {}, l: {} }; }
-  }));
-  const rowsOf = v => Object.values(v || {}).filter(r => r && r.id);
+  const purchaseItems = (localCache[mi] || []).filter(r => r.sanpum)
+    .map(r => ({ ...r, _year: YEAR, _month: mi, _monthName: MONTHS[mi] }))
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
-  // 현지구매 sanpum=true 항목 수집
-  const purchaseItems = [];
-  MONTHS.forEach((mName, mi) => {
-    const data = localCache[mi] || [];
-    data.filter(r => r.sanpum).forEach(r => {
-      purchaseItems.push({ ...r, _year: YEAR, _month: mi, _monthName: label(YEAR, mi) });
-    });
-  });
-  others.forEach(o => Object.entries(o.p || {}).forEach(([k, v]) => {
-    const mi = Number(k);
-    rowsOf(v).filter(r => r.item && r.sanpum).forEach(r => {
-      purchaseItems.push({ ...r, _year: o.y, _month: mi, _monthName: label(o.y, mi) });
-    });
-  }));
-
-  // 가계부 sanpum=true 항목 수집
-  const ledgerItems = [];
-  MONTHS.forEach((mName, mi) => {
-    const data = ledgerCache[mi] || [];
-    data.filter(r => r.sanpum).forEach(r => {
-      ledgerItems.push({ ...r, _year: YEAR, _month: mi, _monthName: label(YEAR, mi) });
-    });
-  });
-  others.forEach(o => Object.entries(o.l || {}).forEach(([k, v]) => {
-    const mi = Number(k);
-    rowsOf(v).filter(r => r.sanpum).forEach(r => {
-      ledgerItems.push({ ...r, _year: o.y, _month: mi, _monthName: label(o.y, mi) });
-    });
-  }));
-
-  const total = purchaseItems.length + ledgerItems.length;
   const totalEl = document.getElementById('sanpumTotal');
-  if (totalEl) totalEl.textContent = `총 ${total}건 품의 필요`;
-
-  // 현지구매 테이블
+  if (totalEl) totalEl.textContent = `${MONTHS[mi]} ${purchaseItems.length}건 품의 필요`;
   const pCnt = document.getElementById('sanpumPurchaseCnt');
   if (pCnt) pCnt.textContent = purchaseItems.length + '건';
 
   const pTbody = document.getElementById('sanpumPurchaseTbody');
-  if (pTbody) {
-    if (!purchaseItems.length) {
-      pTbody.innerHTML = `<tr><td colspan="10" class="sanpum-empty">📋 사전품의 필요 항목이 없습니다</td></tr>`;
-    } else {
-      // 월 → 날짜순 정렬
-      purchaseItems.sort((a,b) => a._year.localeCompare(b._year) || a._month - b._month || (a.date||'').localeCompare(b.date||''));
-      pTbody.innerHTML = purchaseItems.map(r => `<tr>
-        <td><span class="sanpum-month-label">${r._monthName}</span></td>
-        <td style="font-family:monospace;font-size:12px">${r.date}</td>
-        <td style="font-size:12px;white-space:nowrap">${r.site}</td>
-        <td><span class="cat-cell-${r.cat}" style="display:block;text-align:center;font-size:12px">${r.cat}</span></td>
-        <td style="font-family:monospace;font-size:11px;color:#666">${r.code||''}</td>
-        <td style="font-weight:500" title="${r.item}">${r.item}</td>
-        <td style="text-align:center">${r.unit||''}</td>
-        <td style="text-align:right;font-family:monospace">${r.qty.toLocaleString()}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600">${r.amount.toLocaleString()}</td>
-        <td style="text-align:center">
-          <button class="sanpum-resolve-btn" onclick="resolveSanpum('purchase',${r._month},${r.id},'${r._year}')">✅ 완료</button>
-        </td>
-      </tr>`).join('');
-    }
+  if (!pTbody) return;
+  if (!purchaseItems.length) {
+    pTbody.innerHTML = `<tr><td colspan="10" class="sanpum-empty">📋 ${MONTHS[mi]}에 사전품의 필요로 표시한 항목이 없습니다</td></tr>`;
+    return;
   }
-
-  // 가계부 테이블
-  const lCnt = document.getElementById('sanpumLedgerCnt');
-  if (lCnt) lCnt.textContent = ledgerItems.length + '건';
-
-  const lTbody = document.getElementById('sanpumLedgerTbody');
-  if (lTbody) {
-    if (!ledgerItems.length) {
-      lTbody.innerHTML = `<tr><td colspan="9" class="sanpum-empty">📋 사전품의 필요 항목이 없습니다</td></tr>`;
-    } else {
-      ledgerItems.sort((a,b) => a._year.localeCompare(b._year) || a._month - b._month || (a.date||'').localeCompare(b.date||''));
-      lTbody.innerHTML = ledgerItems.map(r => `<tr>
-        <td><span class="sanpum-month-label">${r._monthName}</span></td>
-        <td style="font-family:monospace;font-size:12px">${r.date||''}</td>
-        <td style="text-align:right;font-family:monospace">${r.amt ? Math.round(r.amt).toLocaleString() : '-'}</td>
-        <td style="text-align:right;font-family:monospace;font-weight:600;color:#1a3a5c">${r.total ? Math.round(r.total).toLocaleString() : '-'}</td>
-        <td>${r.account||''}</td>
-        <td style="text-align:center"><span class="gbadge-${r.gubun||'비식재'}">${r.gubun||''}</span></td>
-        <td title="${r.desc||''}">${r.desc||''}</td>
-        <td>${r.vendor||''}</td>
-        <td style="text-align:center">
-          <button class="sanpum-resolve-btn" onclick="resolveSanpum('ledger',${r._month},${r.id},'${r._year}')">✅ 완료</button>
-        </td>
-      </tr>`).join('');
-    }
-  }
+  pTbody.innerHTML = purchaseItems.map(r => `<tr>
+    <td><span class="sanpum-month-label">${r._monthName}</span></td>
+    <td style="font-family:monospace;font-size:12px">${r.date}</td>
+    <td style="font-size:12px;white-space:nowrap">${r.site}</td>
+    <td><span class="cat-cell-${r.cat}" style="display:block;text-align:center;font-size:12px">${r.cat}</span></td>
+    <td style="font-family:monospace;font-size:11px;color:#666">${r.code||''}</td>
+    <td style="font-weight:500" title="${r.item}">${r.item}</td>
+    <td style="text-align:center">${r.unit||''}</td>
+    <td style="text-align:right;font-family:monospace">${(r.qty||0).toLocaleString()}</td>
+    <td style="text-align:right;font-family:monospace;font-weight:600">${(r.amount||0).toLocaleString()}</td>
+    <td style="text-align:center">
+      <button class="sanpum-resolve-btn" onclick="resolveSanpum('purchase',${r._month},${r.id},'${r._year}')">✅ 완료</button>
+    </td>
+  </tr>`).join('');
 }
 
 // 사전품의 완료 처리 (해당 월 데이터에서 sanpum 해제)
@@ -3287,7 +3341,7 @@ function switchPage(page) {
   document.getElementById('ptbSanpum').classList.toggle('active', iS);
   if(iM) renderMasterTable();
   if(iL) { renderLedgerTabs(); renderLedgerTable(); updateLedgerSidebar(); }
-  if(iS) renderSanpumPage();
+  if(iS) { sanpumMonth = null; renderSanpumPage(); }
 }
 
 // ══ 월 탭 ══
@@ -3834,8 +3888,8 @@ async function addMasterItem(){
   const remark=document.getElementById('mf_remark').value.trim();
   const gubun=document.getElementById('mf_gubun').value||siteGubun(site);
   if(!site||!cat||!item){toast('사이트, 분류, 품목명은 필수입니다.','err');return;}
-  if(masterData.find(m=>m.item===item&&m.cat===cat)){toast('이미 등록된 품목입니다.','err');return;}
-  masterData.push({site,gubun,cat,code,item,unit,price,remark});
+  if(masterData.find(m=>m.item===item&&m.cat===cat)){toast('이미 등록된 품목입니다 (다른 매장에서 등록했을 수 있어요).','err');return;}
+  masterData.push({site,gubun,cat,code,item,unit,price,remark:'',[MY_REMARK]:remark});
   await saveMasterToFirebase();
   renderMasterTable();resetMasterForm();toast(`"${item}" 등록 완료`,'ok');
 }
@@ -3860,6 +3914,12 @@ function renderMasterTable(query){
     const ci=rk(a)-rk(b);
     return ci!==0?ci:(a.code||'zzz').localeCompare(b.code||'zzz');
   });
+  document.querySelectorAll('th.mr-head').forEach(th=>{
+    const st=ALL_STORES.find(s=>s[0]===th.dataset.sid);if(!st)return;
+    const mine=st[0]===STORE_ID;
+    th.innerHTML=`📌 ${st[1]} 비고${mine?' <span style="color:#b45309">(내 매장)</span>':''}`;
+    th.style.background=mine?'#fef3c7':'';
+  });
   const badge=document.getElementById('masterCntBadge');
   if(badge)badge.textContent=masterData.length+'개';
   const tbody=document.getElementById('masterTbody');if(!tbody)return;
@@ -3867,14 +3927,15 @@ function renderMasterTable(query){
   if (searchInput && searchInput.value !== masterSearchQuery) searchInput.value = masterSearchQuery;
   tbody.innerHTML=data.map((m,i)=>{
     const origIdx=masterData.indexOf(m);
-    return `<tr id="mrow_${origIdx}">
+    return `<tr id="mrow_${origIdx}" data-uid="${m.uid||''}">
       <td style="text-align:center;color:#aaa;font-size:11px">${i+1}</td>
       <td><span class="mcat mcat-${m.cat}">${m.cat}</span><div style="font-size:10px;margin-top:2px;text-align:center;${m.gubun==='콜라보'?'color:#c2410c;font-weight:700':'color:#888'}">${m.gubun||''}</div></td>
       <td style="font-family:monospace;font-size:11px;text-align:center;color:${m.code?'#444':'#e53e3e'}">${m.code||'미등록'}</td>
       <td style="font-weight:500">${m.item}</td>
       <td style="text-align:center;color:#666">${m.unit||''}</td>
       <td style="text-align:right;font-family:monospace;font-weight:600">${m.price?(Number.isInteger(m.price)?m.price.toLocaleString():m.price.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:4}))+'원':'—'}</td>
-      <td style="cursor:pointer" onclick="editMasterRemark(${origIdx},this)" title="클릭하여 비고 작성/수정">${m.remark?`<span class="remark-txt">${m.remark}</span>`:`<span class="remark-empty">클릭하여 작성</span>`}</td>
+      ${ALL_STORES.map(([sid])=>{const v=m[remarkKey(sid)]||'';const mine=sid===STORE_ID;
+        return `<td style="cursor:pointer;${mine?'background:#fffbeb':''}" onclick="editMasterRemark(${origIdx},this,'${sid}')" title="클릭하여 비고 작성/수정">${v?`<span class="remark-txt">${v}</span>`:`<span class="remark-empty">${mine?'클릭하여 작성':'—'}</span>`}</td>`;}).join('')}
       <td style="text-align:center">
         <button class="sanpum-btn ${m.purchaseNeeded?'on':'off'}" title="${m.purchaseNeeded?'현지구매 필요 (클릭시 해제)':'현지구매 필요로 표시'}" onclick="toggleMasterPurchaseNeeded(${origIdx})"></button>
       </td>
@@ -3886,6 +3947,12 @@ function renderMasterTable(query){
       </td>
     </tr>`;
   }).join('');
+}
+// 화면의 행 번호 → 지금 masterData 위치 (다른 매장 변경으로 순서가 바뀌어도 uid로 찾음)
+function masterIdx(idx){
+  const u=document.getElementById('mrow_'+idx)?.dataset.uid;
+  if(!u)return masterData[idx]?idx:-1;
+  return masterData.findIndex(m=>m.uid===u);
 }
 function editMasterRow(idx){
   const m=masterData[idx];const row=document.getElementById('mrow_'+idx);if(!row)return;
@@ -3904,7 +3971,7 @@ function editMasterRow(idx){
     <td><input class="edit-input" id="ei_item_${idx}" value="${m.item}" style="min-width:160px"></td>
     <td><input class="edit-input" id="ei_unit_${idx}" value="${m.unit||''}" style="width:45px"></td>
     <td><input class="edit-input" id="ei_price_${idx}" type="number" step="0.01" value="${m.price||0}" style="width:80px"></td>
-    <td><input class="edit-input" id="ei_remark_${idx}" value="${m.remark||''}" placeholder="사전품의 / 비고" style="min-width:160px"></td>
+    ${ALL_STORES.map(([sid,nm])=>`<td><input class="edit-input" id="ei_remark_${sid}_${idx}" value="${(m[remarkKey(sid)]||'').replace(/"/g,'&quot;')}" placeholder="${nm} 비고" style="min-width:110px${sid===STORE_ID?';background:#fffbeb':''}"></td>`).join('')}
     <td style="text-align:center">
       <button class="sanpum-btn ${m.purchaseNeeded?'on':'off'}" title="${m.purchaseNeeded?'현지구매 필요 (클릭시 해제)':'현지구매 필요로 표시'}" onclick="toggleMasterPurchaseNeeded(${idx})"></button>
     </td>
@@ -3921,16 +3988,19 @@ async function saveMasterRow(idx){
   const item=document.getElementById(`ei_item_${idx}`).value.trim();
   const unit=document.getElementById(`ei_unit_${idx}`).value.trim();
   const price=parseFloat(document.getElementById(`ei_price_${idx}`).value)||0;
-  const remark=document.getElementById(`ei_remark_${idx}`).value.trim();
+  const remarks={};ALL_STORES.forEach(([sid])=>{const el=document.getElementById(`ei_remark_${sid}_${idx}`);if(el)remarks[remarkKey(sid)]=el.value.trim();});
   if(!item){toast('품목명을 입력하세요.','err');return;}
   // 구분(카페/라운지/콜라보)은 수정 화면에서 직접 고름 (예: 무알콜 맥주 = 라운지·식재, 창억떡 = 콜라보·식재)
   const gsel=document.getElementById(`ei_gubun_${idx}`)?.value;
+  const j=masterIdx(idx);
+  if(j<0){toast('다른 매장에서 삭제된 품목입니다.','err');renderMasterTable();return;}
   const gubun=gsel==='라운지'?'라운지':gsel==='콜라보'?'콜라보':'카페';
-  const site=gubun==='라운지'?'크래프톤판교카페점 라운지':gubun==='콜라보'?(masterData[idx].site||'크래프톤판교카페점 카페'):'크래프톤판교카페점 카페';
-  masterData[idx]={...masterData[idx],site,gubun,cat,code,item,unit,price,remark};
+  const site=gubun==='라운지'?'크래프톤판교카페점 라운지':gubun==='콜라보'?(masterData[j].site||'크래프톤판교카페점 카페'):'크래프톤판교카페점 카페';
+  masterData[j]={...masterData[j],site,gubun,cat,code,item,unit,price,...remarks};
   await saveMasterToFirebase();renderMasterTable();toast('수정 완료','ok');
 }
 async function deleteMasterItem(idx){
+  idx=masterIdx(idx);if(idx<0){renderMasterTable();return;}
   if(!confirm(`"${masterData[idx].item}"을(를) 삭제하시겠습니까?`))return;
   masterData.splice(idx,1);
   await saveMasterToFirebase();renderMasterTable();toast('삭제되었습니다.','err');
@@ -4007,19 +4077,25 @@ function toast(msg,type='ok'){
 
 // ── 실시간 동기화 리스너 ──────────────────────────────────────────────────
 function setupRealtimeSync() {
-  // 마스터 실시간 동기화
-  onValue(ref(db, DBP+'master'), (snap) => {
-    if (snap.exists()) {
-      const val = snap.val();
-      const newMaster = Object.keys(val).sort().map(k => val[k]).filter(m => m && m.item).map(normCollab);
-      // 내용이 다를 때만 업데이트 (무한루프 방지)
-      if (JSON.stringify(newMaster) !== JSON.stringify(masterData)) {
-        masterData = newMaster;
-        if (document.getElementById('masterTbody')) renderMasterTable();
-        // 마스터 변경 → 현지구매 화면에도 즉시 반영(분류/코드/단위/단가 실시간 연동)
-        if (document.getElementById('tbody')) { renderTable(); updateSidebar(); }
-      }
-    }
+  // 공유 마스터 실시간 동기화 (다른 매장에서 고친 것도 바로 반영)
+  const onMasterRemote = () => {
+    const prev = JSON.stringify(masterData);
+    buildLocalMaster();
+    if (JSON.stringify(masterData) === prev) return;
+    // 수정 중인 행이 있으면 표는 다시 그리지 않음 (저장은 uid로 찾아가므로 안전)
+    const editing = document.querySelector('#masterTbody tr.editing, [id^="remarkInput_"]');
+    if (document.getElementById('masterTbody') && !editing) renderMasterTable();
+    if (document.getElementById('tbody')) { renderTable(); updateSidebar(); }
+  };
+  onValue(ref(db,SHARED_MASTER_PATH), (snap) => {
+    if (!snap.exists()) return;
+    masterServer = sharedArr(snap.val());
+    masterReady = true;
+    onMasterRemote();
+  });
+  onValue(ref(db,MP + 'masterNeeded'), (snap) => {
+    masterNeeded = snap.exists() ? (snap.val() || {}) : {};
+    onMasterRemote();
   });
 
   // 현재 연도·월 구매 데이터 실시간 동기화
@@ -4064,7 +4140,7 @@ function registerDocValue(val) {
 
 // ── 마스터: 현지구매 필요 토글 ──
 async function toggleMasterPurchaseNeeded(idx) {
-  const m = masterData[idx];
+  const m = masterData[masterIdx(idx)];
   if (!m) return;
   m.purchaseNeeded = !m.purchaseNeeded;
   await saveMasterToFirebase();
@@ -4073,26 +4149,29 @@ async function toggleMasterPurchaseNeeded(idx) {
 }
 
 // ── 비고 인라인 편집 ──
-function editMasterRemark(idx, cell) {
-  const m = masterData[idx];
-  const val = m.remark || '';
+function editMasterRemark(idx, cell, sid) {
+  sid = sid || STORE_ID;
+  const m = masterData[masterIdx(idx)];
+  if (!m) { renderMasterTable(); return; }
+  const val = m[remarkKey(sid)] || '';
   cell.innerHTML = `<input type="text" value="${val.replace(/"/g,'&quot;')}"
     placeholder="사전품의 내용, 구매 조건, 메모 등"
     style="width:100%;border:1.5px solid #1a3a5c;border-radius:4px;
            padding:4px 6px;font-size:12px;font-family:'Noto Sans KR',sans-serif;"
     id="remarkInput_${idx}"
-    onblur="saveMasterRemark(${idx},this)"
+    onblur="saveMasterRemark(${idx},this,'${sid}')"
     onkeydown="if(event.key==='Enter')this.blur();if(event.key==='Escape')renderMasterTable()">`;
   const inp = document.getElementById('remarkInput_' + idx);
   inp.focus(); inp.select();
 }
 
-async function saveMasterRemark(idx, input) {
+async function saveMasterRemark(idx, input, sid) {
   const newVal = input.value.trim();
-  const m = masterData[idx];
+  const m = masterData[masterIdx(idx)];
+  const key = remarkKey(sid || STORE_ID);
   if (!m) { renderMasterTable(); return; }
-  if (newVal === (m.remark||'')) { renderMasterTable(); return; }
-  m.remark = newVal;
+  if (newVal === (m[key]||'')) { renderMasterTable(); return; }
+  m[key] = newVal;
   await saveMasterToFirebase();
   renderMasterTable();
   toast('비고가 저장되었습니다.', 'ok');
@@ -4286,7 +4365,7 @@ function loadFixedExpenseSettings() {
     const s = localStorage.getItem(FIXED_EXPENSES_KEY);
     if (s) return JSON.parse(s);
   } catch(e) {}
-  return {}; // 새 매장: 고정비 자동 생성 없음 (아래 서초 기본값은 사용 안 함)
+  return {}; // 새 매장: 고정비 자동 생성 없음 (아래 판교 기본값은 사용 안 함)
   // 기본값
   return {
     spotify:  { amt: 10900, vat: 1090, total: 11990, day: 2,  vendor:'스포티파이', account:'용역수수료-기타용역', desc:'스포티파이_매장용 BGM 정기결제', paytype:'법인카드', doc:'법인카드(만석)' },
@@ -4558,13 +4637,14 @@ function renderLedgerTable() {
         📎${(r.attachments&&r.attachments.length)?`<span class="attach-cnt">${r.attachments.length}</span>`:''}
       </button>
     </td>
-    <td class="lcenter"><button class="sanpum-btn ${r.sanpum?'on':'off'}" title="${r.sanpum?'사전품의 필요 (클릭시 해제)':'사전품의 완료 (클릭시 품의 필요 표시)'}" onclick="toggleLedgerSanpum(${r.id})"></button></td>
+    <td class="lcenter">${r.paytype==='법인카드'?'<span style="color:#cbd5e1" title="법인카드 건은 세금계산서 없음">–</span>':`<button class="chk-btn ${r.taxIssued?'on':'off'}" title="${r.taxIssued?'세금계산서 발행됨 (클릭시 해제)':'세금계산서 발행 체크'}" onclick="toggleLedgerCk(${r.id},'taxIssued')">${r.taxIssued?'✓':'·'}</button>`}</td>
+    <td class="lcenter"><button class="chk-btn ${r.submitted?'on':'off'}" title="${r.submitted?'상신 완료 (클릭시 해제)':'상신 체크'}" onclick="toggleLedgerCk(${r.id},'submitted')">${r.submitted?'✓':'·'}</button></td>
     <td class="lcenter"><button class="btn btn-danger btn-sm" onclick="delLedgerRow(${r.id})" style="padding:2px 6px">✕</button></td>
   </tr>`;
   };
 
   const sectionHeader = (title, count, color) => `<tr class="ltbl-section">
-    <td colspan="15" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
+    <td colspan="16" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
       ${title} <span style="font-weight:400;color:#888;font-size:11px">(${count}건)</span>
     </td>
   </tr>`;
@@ -4578,7 +4658,7 @@ function renderLedgerTable() {
       <td class="lnum" style="font-weight:700;color:#1a3a5c">${Math.round(st).toLocaleString()}</td>
       <td class="lnum" style="font-weight:700;color:#888">${Math.round(sv).toLocaleString()}</td>
       <td class="lnum" style="font-weight:700">${Math.round(sa).toLocaleString()}</td>
-      <td colspan="9"></td>
+      <td colspan="10"></td>
     </tr>`;
   };
 
@@ -4609,7 +4689,7 @@ function renderLedgerTable() {
     <td class="lsum-val">₩ ${Math.round(sumTotal).toLocaleString()}</td>
     <td class="lsum-val" style="color:#888">₩ ${Math.round(sumVat).toLocaleString()}</td>
     <td class="lsum-val">₩ ${Math.round(sumAmt).toLocaleString()}</td>
-    <td colspan="9"></td>`;
+    <td colspan="10"></td>`;
   tbody.appendChild(sumRow);
 }
 
@@ -4832,6 +4912,8 @@ window.resetLedgerFilter=resetLedgerFilter; window.exportLedgerXLSX=exportLedger
 window.setupLedgerRealtimeSync=setupLedgerRealtimeSync;
 window.syncBrandLedgerEntries=syncBrandLedgerEntries;
 window.toggleLedgerTaxFree=toggleLedgerTaxFree;
+window.toggleLedgerCk=toggleLedgerCk;
+window.setSanpumMonth=setSanpumMonth;
 window.calcAmt=calcAmt;
 window.resetPurchaseSort=resetPurchaseSort;
 window.openColSortMenu=openColSortMenu;window.setColSort=setColSort;window.closeColSortMenu=closeColSortMenu;
