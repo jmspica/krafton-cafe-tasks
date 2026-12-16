@@ -1529,6 +1529,17 @@ tr.sort-active { background:#fffbeb !important; }
 .vat-toggle-btn.on .vt-sw{background:#7c3aed}
 .vat-toggle-btn.on .vt-sw::after{left:14px}
 </style>
+
+<!-- 화면 가리기: 마우스 왼쪽+오른쪽 버튼 동시에 누르면 반투명 블러 덮개 -->
+<style>
+#privacyCover{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;
+  background:rgba(15,23,42,.55);-webkit-backdrop-filter:blur(22px) saturate(.6);backdrop-filter:blur(22px) saturate(.6);
+  cursor:pointer;user-select:none}
+#privacyCover.on{display:flex}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#privacyCover{background:rgba(15,23,42,.96)}}
+#privacyCover .pc-msg{color:rgba(255,255,255,.75);font-size:13px;font-family:'Noto Sans KR',sans-serif;text-align:center;line-height:1.7}
+#privacyCover .pc-ico{font-size:30px;display:block;margin-bottom:6px}
+</style>
 </head>
 
 
@@ -5180,6 +5191,43 @@ async function initApp() {
   } catch(e) { console.error('모바일 UI 오류:', e); }
 }
 
+</script>
+<script>
+// ── 화면 가리기 ──
+// 마우스 왼쪽·오른쪽 버튼을 동시에 누르면 화면 전체를 반투명 블러로 덮음 (웹페이지는 Windows+D 같은 바탕화면 전환을 할 수 없음)
+// 다시 양쪽 버튼을 동시에 누르거나 덮개를 클릭하면 풀림
+(function(){
+  let cover=null, lastChord=0;
+  function getCover(){
+    if(cover) return cover;
+    cover=document.createElement('div');
+    cover.id='privacyCover';
+    cover.innerHTML='<div class="pc-msg"><span class="pc-ico">🔒</span>화면 가림<br>클릭하거나 양쪽 버튼을 다시 누르면 보여요</div>';
+    cover.addEventListener('click',hideCover);
+    document.body.appendChild(cover);
+    return cover;
+  }
+  function showCover(){ const c=getCover(); c.classList.add('on'); try{ if(document.activeElement) document.activeElement.blur(); }catch(e){} try{ window.getSelection().removeAllRanges(); }catch(e){} }
+  function hideCover(){ if(cover) cover.classList.remove('on'); }
+  function isOn(){ return !!(cover && cover.classList.contains('on')); }
+  window.togglePrivacyCover=function(){ isOn()?hideCover():showCover(); };
+  document.addEventListener('mousedown',function(e){
+    if((e.buttons&3)===3){            // 왼쪽(1) + 오른쪽(2) 동시
+      lastChord=Date.now();
+      e.preventDefault(); e.stopPropagation();
+      window.togglePrivacyCover();
+    }
+  },true);
+  // 동시 클릭 직후에 뜨는 우클릭 메뉴와 클릭은 막음 (덮개가 떠 있는 동안 우클릭 메뉴도 막음)
+  document.addEventListener('contextmenu',function(e){
+    if(isOn() || Date.now()-lastChord<1500){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  ['click','mouseup','dblclick'].forEach(function(t){
+    document.addEventListener(t,function(e){
+      if(Date.now()-lastChord<500){ e.preventDefault(); e.stopPropagation(); }
+    },true);
+  });
+})();
 </script>
 </body>
 </html>
