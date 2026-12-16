@@ -2083,7 +2083,8 @@ tr.sort-active { background:#fffbeb !important; }
                 <th style="width:80px">청구여부</th>
                 <th style="width:44px" title="영수증/거래내역서 첨부">첨부</th>
                 <th style="width:58px" title="세금계산서 발행 여부 (세금계산서 건만)">세금계산서<br>발행</th>
-                <th style="width:46px" title="품의 상신 여부">상신</th>
+                <th style="width:46px" title="품의 상신 여부">품의<br>상신</th>
+                <th style="width:46px" title="결재 완료 여부">결재<br>완료</th>
                 <th style="width:36px">삭제</th>
               </tr>
             </thead>
@@ -2624,7 +2625,7 @@ async function toggleSanpum(id) {
 }
 
 // ══ 사전품의 토글 (가계부) ════════════════════════════════════════════════════
-// ── 가계부 체크 (세금계산서 발행 taxIssued · 상신 submitted) ──
+// ── 가계부 체크 (세금계산서 발행 taxIssued · 품의상신 submitted · 결재완료 approved) ──
 async function toggleLedgerCk(id, key) {
   const data = glc(), row = data.find(r => r.id === id);
   if (!row) return;
@@ -4754,13 +4755,14 @@ function renderLedgerTable() {
       </button>
     </td>
     <td class="lcenter">${r.paytype==='법인카드'?'<span style="color:#cbd5e1" title="법인카드 건은 세금계산서 없음">–</span>':`<button class="chk-btn ${r.taxIssued?'on':'off'}" title="${r.taxIssued?'세금계산서 발행됨 (클릭시 해제)':'세금계산서 발행 체크'}" onclick="toggleLedgerCk(${r.id},'taxIssued')">${r.taxIssued?'✓':'·'}</button>`}</td>
-    <td class="lcenter"><button class="chk-btn ${r.submitted?'on':'off'}" title="${r.submitted?'상신 완료 (클릭시 해제)':'상신 체크'}" onclick="toggleLedgerCk(${r.id},'submitted')">${r.submitted?'✓':'·'}</button></td>
+    <td class="lcenter"><button class="chk-btn ${r.submitted?'on':'off'}" title="${r.submitted?'품의상신 완료 (클릭시 해제)':'품의상신 체크'}" onclick="toggleLedgerCk(${r.id},'submitted')">${r.submitted?'✓':'·'}</button></td>
+    <td class="lcenter"><button class="chk-btn ${r.approved?'on':'off'}" title="${r.approved?'결재 완료 (클릭시 해제)':'결재완료 체크'}" onclick="toggleLedgerCk(${r.id},'approved')">${r.approved?'✓':'·'}</button></td>
     <td class="lcenter"><button class="btn btn-danger btn-sm" onclick="delLedgerRow(${r.id})" style="padding:2px 6px">✕</button></td>
   </tr>`;
   };
 
   const sectionHeader = (title, count, color) => `<tr class="ltbl-section">
-    <td colspan="16" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
+    <td colspan="17" style="background:${color};font-weight:700;font-size:12px;padding:7px 10px;color:#1a3a5c">
       ${title} <span style="font-weight:400;color:#888;font-size:11px">(${count}건)</span>
     </td>
   </tr>`;
@@ -4774,7 +4776,7 @@ function renderLedgerTable() {
       <td class="lnum" style="font-weight:700;color:#1a3a5c">${Math.round(st).toLocaleString()}</td>
       <td class="lnum" style="font-weight:700;color:#888">${Math.round(sv).toLocaleString()}</td>
       <td class="lnum" style="font-weight:700">${Math.round(sa).toLocaleString()}</td>
-      <td colspan="10"></td>
+      <td colspan="11"></td>
     </tr>`;
   };
 
@@ -4805,7 +4807,7 @@ function renderLedgerTable() {
     <td class="lsum-val">₩ ${Math.round(sumTotal).toLocaleString()}</td>
     <td class="lsum-val" style="color:#888">₩ ${Math.round(sumVat).toLocaleString()}</td>
     <td class="lsum-val">₩ ${Math.round(sumAmt).toLocaleString()}</td>
-    <td colspan="10"></td>`;
+    <td colspan="11"></td>`;
   tbody.appendChild(sumRow);
 }
 
