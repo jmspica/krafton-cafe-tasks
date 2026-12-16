@@ -1485,6 +1485,50 @@ tr.sort-active { background:#fffbeb !important; }
 .auto-sync-row:hover { background:#dcfce7 !important; }
 
 </style>
+
+<!-- 구매내역 표: 머리줄 틀고정 · 다중선택 필터 · 부가세포함 토글 -->
+<style>
+.purchase-card{overflow:visible}
+.purchase-card>.tbl-header{border-radius:8px 8px 0 0}
+@media (min-width:769px){
+  /* 머리줄 틀고정: 오른쪽 화면(.content)이 스크롤될 때 표 머리줄이 위에 붙어 있음 */
+  .purchase-card{min-width:100%;width:fit-content}
+  .purchase-card .tbl-wrap{overflow:visible}
+  .purchase-card thead th{position:sticky;top:0;z-index:20;background:#f0f4f8;
+    box-shadow:inset 0 -2px 0 #c5ced8, inset 0 1px 0 #d0d7de}
+}
+/* 다중선택 필터 */
+.msel{position:relative;display:inline-block}
+.msel-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:90px;max-width:190px;
+  border:1px solid #dde3ea;border-radius:5px;background:#fff;color:#222;padding:4px 8px;font-size:12px;
+  font-family:'Noto Sans KR',sans-serif;cursor:pointer;transition:border .15s}
+.msel-btn:hover,.msel.open .msel-btn{border-color:#1a3a5c}
+.msel.on .msel-btn{background:#eff6ff;border-color:#93c5fd;color:#1a3a5c;font-weight:700}
+.msel-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msel-caret{font-size:10px;color:#888;flex-shrink:0}
+.msel-pop{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:60;min-width:100%;background:#fff;
+  border:1px solid #dde3ea;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);padding:4px 0;white-space:nowrap}
+.msel.open .msel-pop{display:block}
+.filter-bar .msel-opt{display:flex;align-items:center;gap:7px;padding:6px 12px;font-size:12px;color:#333;cursor:pointer;
+  text-transform:none;letter-spacing:0;font-weight:500}
+.filter-bar .msel-opt:hover{background:#f0f4f8}
+.filter-bar .msel-opt input{width:14px;height:14px;margin:0;cursor:pointer;accent-color:#1a3a5c}
+.filter-bar .msel-opt.msel-all{border-bottom:1px solid #eef0f3;font-weight:700;color:#1a3a5c}
+/* 부가세포함 토글 */
+.purchase-card .vat-col{display:none}
+.purchase-card.show-vat .vat-col{display:table-cell}
+.purchase-card thead th.vat-col{background:#f3eefc;color:#6b21a8}
+.purchase-card tbody td.vat-col{color:#6b21a8;background:#faf7ff}
+.purchase-card tr.sum-row td.vat-col{color:#6b21a8}
+.vat-toggle-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #dde3ea;border-radius:5px;background:#fff;
+  color:#666;padding:4px 10px;font-size:11px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;white-space:nowrap;transition:all .15s}
+.vat-toggle-btn:hover{background:#f0f4f8}
+.vat-toggle-btn .vt-sw{position:relative;width:26px;height:14px;border-radius:7px;background:#cbd5e1;transition:background .15s;flex-shrink:0}
+.vat-toggle-btn .vt-sw::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
+.vat-toggle-btn.on{border-color:#c4b5fd;background:#f5f3ff;color:#6b21a8;font-weight:700}
+.vat-toggle-btn.on .vt-sw{background:#7c3aed}
+.vat-toggle-btn.on .vt-sw::after{left:14px}
+</style>
 </head>
 
 
@@ -1634,11 +1678,12 @@ tr.sort-active { background:#fffbeb !important; }
         </div>
       </div>
 
-      <div class="tbl-card">
+      <div class="tbl-card purchase-card" id="purchaseCard">
         <div class="tbl-header">
           <h3 id="tblTitle">구매 내역</h3>
           <div class="tbl-header-right">
             <span class="tbl-cnt" id="rowCnt">0건</span>
+            <button class="vat-toggle-btn" id="vatToggleBtn" onclick="toggleVatCols()" title="공급단가·총 입고금액 옆에 부가세포함 금액(×1.1)을 보이거나 숨깁니다"><span class="vt-sw"></span>부가세포함</button>
             <button class="sort-mode-btn" id="purchaseSortModeBtn" onclick="togglePurchaseSortMode()">⇅ 순서 변경</button>
             <button class="btn btn-excel btn-sm" onclick="exportXLSX()">📊 Excel</button>
           </div>
@@ -1652,29 +1697,38 @@ tr.sort-active { background:#fffbeb !important; }
         <input type="date" class="filter-input" id="flt_dateTo"   style="width:120px" onchange="applyFilter()" placeholder="종료">
         <div class="filter-divider"></div>
         <label>사이트</label>
-        <select class="filter-select" id="flt_site" onchange="applyFilter()">
-          <option value="">전체</option>
-          <option value="크래프톤웨스트카페점 라운지">라운지</option>
-          <option value="크래프톤웨스트카페점 카페">카페</option>
-        </select>
+        <div class="msel" id="flt_site">
+          <button type="button" class="msel-btn" onclick="toggleMsel(event,'flt_site')"><span class="msel-txt">전체</span><span class="msel-caret">▾</span></button>
+          <div class="msel-pop">
+            <label class="msel-opt msel-all"><input type="checkbox" data-all="1" checked onchange="mselAll('flt_site')">전체</label>
+            <label class="msel-opt"><input type="checkbox" value="크래프톤웨스트카페점 라운지" onchange="mselChange('flt_site')">라운지</label>
+            <label class="msel-opt"><input type="checkbox" value="크래프톤웨스트카페점 카페" onchange="mselChange('flt_site')">카페</label>
+          </div>
+        </div>
         <div class="filter-divider"></div>
         <label>분류</label>
-        <select class="filter-select" id="flt_cat" onchange="applyFilter()">
-          <option value="">전체</option>
-          <option value="식재">식재</option>
-          <option value="웰니스">웰니스</option>
-          <option value="웨스트주류">웨스트주류</option>
-          <option value="펍">펍</option>
-          <option value="네스프레소">네스프레소</option>
-        </select>
+        <div class="msel" id="flt_cat">
+          <button type="button" class="msel-btn" onclick="toggleMsel(event,'flt_cat')"><span class="msel-txt">전체</span><span class="msel-caret">▾</span></button>
+          <div class="msel-pop">
+            <label class="msel-opt msel-all"><input type="checkbox" data-all="1" checked onchange="mselAll('flt_cat')">전체</label>
+            <label class="msel-opt"><input type="checkbox" value="식재" onchange="mselChange('flt_cat')">식재</label>
+            <label class="msel-opt"><input type="checkbox" value="웰니스" onchange="mselChange('flt_cat')">웰니스</label>
+            <label class="msel-opt"><input type="checkbox" value="웨스트주류" onchange="mselChange('flt_cat')">웨스트주류</label>
+            <label class="msel-opt"><input type="checkbox" value="펍" onchange="mselChange('flt_cat')">펍</label>
+            <label class="msel-opt"><input type="checkbox" value="네스프레소" onchange="mselChange('flt_cat')">네스프레소</label>
+          </div>
+        </div>
         <div class="filter-divider"></div>
         <label>구분</label>
-        <select class="filter-select" id="flt_gubun" onchange="applyFilter()">
-          <option value="">전체</option>
-          <option value="카페">카페</option>
-          <option value="라운지">라운지</option>
-          <option value="콜라보">콜라보</option>
-        </select>
+        <div class="msel" id="flt_gubun">
+          <button type="button" class="msel-btn" onclick="toggleMsel(event,'flt_gubun')"><span class="msel-txt">전체</span><span class="msel-caret">▾</span></button>
+          <div class="msel-pop">
+            <label class="msel-opt msel-all"><input type="checkbox" data-all="1" checked onchange="mselAll('flt_gubun')">전체</label>
+            <label class="msel-opt"><input type="checkbox" value="카페" onchange="mselChange('flt_gubun')">카페</label>
+            <label class="msel-opt"><input type="checkbox" value="라운지" onchange="mselChange('flt_gubun')">라운지</label>
+            <label class="msel-opt"><input type="checkbox" value="콜라보" onchange="mselChange('flt_gubun')">콜라보</label>
+          </div>
+        </div>
         <div class="filter-divider"></div>
         <label>품목</label>
         <input type="text" class="filter-input" id="flt_item" placeholder="품목명 검색" oninput="applyFilter()">
@@ -1696,7 +1750,9 @@ tr.sort-active { background:#fffbeb !important; }
                 <th style="width:44px" class="sortable" data-sortkey="unit" onclick="openColSortMenu(event,'unit')" title="클릭하여 정렬">단위<span class="sort-ind" data-ind="unit"></span></th>
                 <th style="width:72px" class="sortable right" data-sortkey="qty" onclick="openColSortMenu(event,'qty')" title="클릭하여 정렬">총 입고량<span class="sort-ind" data-ind="qty"></span></th>
                 <th style="width:88px" class="sortable right" data-sortkey="price" onclick="openColSortMenu(event,'price')" title="클릭하여 정렬">공급단가<span class="sort-ind" data-ind="price"></span></th>
+                <th style="width:92px" class="right vat-col" title="공급단가 × 1.1">공급단가<br>(VAT포함)</th>
                 <th style="width:100px" class="sortable right" data-sortkey="amount" onclick="openColSortMenu(event,'amount')" title="클릭하여 정렬">총 입고금액<span class="sort-ind" data-ind="amount"></span></th>
+                <th style="width:104px" class="right vat-col" title="총 입고금액 × 1.1">총 입고금액<br>(VAT포함)</th>
                 <th style="width:26px" class="center hidden-col">지점</th>
                 <th style="width:56px" class="hidden-col">구분1</th>
                 <th style="width:26px" class="sortable center" data-sortkey="d1" onclick="openColSortMenu(event,'d1')" title="클릭하여 정렬">거래<br>내역서<span class="sort-ind" data-ind="d1"></span></th>
@@ -3621,31 +3677,81 @@ async function saveDate(id,input){
 }
 
 // ══ 필터 ══
-let activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',gubun:'',item:''};
+let activeFilter={dateFrom:'',dateTo:'',site:[],cat:[],gubun:[],item:''};
+function isFilterActive(){return Object.values(activeFilter).some(v=>Array.isArray(v)?v.length>0:v!=='');}
+// ── 다중선택 필터 ──
+function mselBoxes(id){return [...document.querySelectorAll('#'+id+' .msel-pop input[type=checkbox]:not([data-all])')];}
+function mselValues(id){return mselBoxes(id).filter(c=>c.checked).map(c=>c.value);}
+function mselRefresh(id){
+  const wrap=document.getElementById(id);if(!wrap)return;
+  const boxes=mselBoxes(id),on=boxes.filter(c=>c.checked);
+  const allBox=wrap.querySelector('input[data-all]');if(allBox)allBox.checked=on.length===0;
+  const names=on.map(c=>c.parentElement.textContent.trim());
+  let txt='전체';
+  if(names.length===1)txt=names[0];
+  else if(names.length>1)txt=names.join(', ').length<=12?names.join(', '):`${names[0]} 외 ${names.length-1}`;
+  wrap.querySelector('.msel-txt').textContent=txt;
+  wrap.querySelector('.msel-btn').title=names.length?names.join(', '):'전체';
+  wrap.classList.toggle('on',on.length>0);
+}
+function mselChange(id){
+  const boxes=mselBoxes(id);
+  if(boxes.length>1&&boxes.every(c=>c.checked))boxes.forEach(c=>c.checked=false); // 모두 고르면 '전체'와 같음
+  mselRefresh(id);applyFilter();
+}
+function mselAll(id){mselBoxes(id).forEach(c=>c.checked=false);mselRefresh(id);applyFilter();}
+function toggleMsel(ev,id){
+  const wrap=document.getElementById(id);if(!wrap)return;
+  const willOpen=!wrap.classList.contains('open');
+  document.querySelectorAll('.msel.open').forEach(m=>m.classList.remove('open'));
+  if(willOpen)wrap.classList.add('open');
+}
+document.addEventListener('click',e=>document.querySelectorAll('.msel.open').forEach(m=>{if(!m.contains(e.target))m.classList.remove('open');}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.msel.open').forEach(m=>m.classList.remove('open'));});
 function applyFilter(){
   activeFilter={
     dateFrom:document.getElementById('flt_dateFrom')?.value||'',
     dateTo:document.getElementById('flt_dateTo')?.value||'',
-    site:document.getElementById('flt_site')?.value||'',
-    cat:document.getElementById('flt_cat')?.value||'',
-    gubun:document.getElementById('flt_gubun')?.value||'',
+    site:mselValues('flt_site'),
+    cat:mselValues('flt_cat'),
+    gubun:mselValues('flt_gubun'),
     item:(document.getElementById('flt_item')?.value||'').toLowerCase().trim(),
   };renderTable();
 }
 function resetFilter(){
   ['flt_dateFrom','flt_dateTo','flt_item'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  ['flt_site','flt_cat','flt_gubun'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  activeFilter={dateFrom:'',dateTo:'',site:'',cat:'',gubun:'',item:''};renderTable();
+  ['flt_site','flt_cat','flt_gubun'].forEach(id=>{mselBoxes(id).forEach(c=>c.checked=false);mselRefresh(id);});
+  activeFilter={dateFrom:'',dateTo:'',site:[],cat:[],gubun:[],item:''};renderTable();
 }
+// ── 부가세포함 토글 ──
+const VAT_TOGGLE_KEY='kc_purchase_showvat_v1';
+function fmtVatPrice(p){
+  const v=Math.round((Number(p)||0)*1.1*100)/100;
+  return Number.isInteger(v)?v.toLocaleString():v.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function applyVatToggle(on){
+  document.getElementById('purchaseCard')?.classList.toggle('show-vat',on);
+  document.getElementById('vatToggleBtn')?.classList.toggle('on',on);
+}
+function toggleVatCols(){
+  const on=!document.getElementById('purchaseCard')?.classList.contains('show-vat');
+  applyVatToggle(on);
+  try{localStorage.setItem(VAT_TOGGLE_KEY,on?'1':'0');}catch(e){}
+}
+(function initVatToggle(){
+  let on=false;try{on=localStorage.getItem(VAT_TOGGLE_KEY)==='1';}catch(e){}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>applyVatToggle(on));
+  else applyVatToggle(on);
+})();
 function getFilteredData(){
   // 마스터 최신값(분류/코드/단위/단가) 실시간 반영
   let data=gc().map(withMasterSync);
   const f=activeFilter;
   if(f.dateFrom) data=data.filter(r=>r.date>=f.dateFrom);
   if(f.dateTo)   data=data.filter(r=>r.date<=f.dateTo);
-  if(f.site)     data=data.filter(r=>r.site===f.site);
-  if(f.cat)      data=data.filter(r=>r.cat===f.cat);
-  if(f.gubun)    data=data.filter(r=>r.gubun===f.gubun);
+  if(f.site.length)  data=data.filter(r=>f.site.includes(r.site));
+  if(f.cat.length)   data=data.filter(r=>f.cat.includes(r.cat));
+  if(f.gubun.length) data=data.filter(r=>f.gubun.includes(r.gubun));
   if(f.item)     data=data.filter(r=>r.item.toLowerCase().includes(f.item));
   return data;
 }
@@ -3656,7 +3762,7 @@ function renderTable(){
   const data=getFilteredData();
   document.getElementById('rowCnt').textContent=data.length+'건';
   const cntEl=document.getElementById('filterCnt');
-  const isFiltered=Object.values(activeFilter).some(v=>v!=='');
+  const isFiltered=isFilterActive();
   if(cntEl){
     if(isFiltered&&data.length<all.length){cntEl.textContent=`${data.length} / ${all.length}건 표시중`;cntEl.style.display='';}
     else cntEl.style.display='none';
@@ -3707,7 +3813,9 @@ function renderTable(){
       <td class="center">${r.unit||''}</td>
       <td class="num" style="cursor:pointer;text-decoration:underline dotted #aaa" title="클릭하여 수량 수정" onclick="editQty(${r.id},this)">${r.qty.toLocaleString()}</td>
       <td class="num" style="cursor:pointer;text-decoration:underline dotted #aaa" title="${r.masterLocked?'🔒 이 건은 직접 수정되어 마스터 변경과 무관하게 고정됨. 더블클릭하면 마스터와 다시 연동':'클릭하여 단가 수정'}" onclick="editPrice(${r.id},this)" ondblclick="${r.masterLocked?`unlockMasterSync(${r.id})`:''}">${r.masterLocked?'🔒 ':''}${Number.isInteger(r.price)?r.price.toLocaleString():r.price.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:4})}</td>
+      <td class="num vat-col" title="공급단가 × 1.1">${fmtVatPrice(r.price)}</td>
       <td class="num" style="font-weight:600">${r.amount.toLocaleString()}</td>
+      <td class="num vat-col" style="font-weight:600" title="총 입고금액 × 1.1">${Math.round((Number(r.amount)||0)*1.1).toLocaleString()}</td>
       <td class="center hidden-col" style="font-size:13px">웨스트</td>
       <td class="center hidden-col" style="font-size:13px;white-space:nowrap">${r.gubun||''}</td>
       ${checks}
@@ -3723,7 +3831,7 @@ function updateFooter(){
   const data=getFilteredData(),all=gc();
   const total=data.reduce((s,r)=>s+r.amount,0);
   const totalQty=data.reduce((s,r)=>s+(Number(r.qty)||0),0);
-  const isFiltered=Object.values(activeFilter).some(v=>v!=='');
+  const isFiltered=isFilterActive();
   const ex=document.getElementById('sumRow');if(ex)ex.remove();
   const tbody=document.getElementById('tbody');if(!tbody)return;
   const tr=document.createElement('tr');tr.id='sumRow';tr.className='sum-row';
@@ -3731,7 +3839,9 @@ function updateFooter(){
     <td colspan="2" class="sum-label">합계</td>
     <td class="sum-value" title="총 입고량 합계">${(Math.round(totalQty*100)/100).toLocaleString('ko-KR')}</td>
     <td></td>
+    <td class="vat-col"></td>
     <td class="sum-value" title="총 입고금액 합계">₩ ${Math.round(total).toLocaleString('ko-KR')}</td>
+    <td class="sum-value vat-col" title="총 입고금액 합계 × 1.1">₩ ${Math.round(total*1.1).toLocaleString('ko-KR')}</td>
     <td colspan="9"></td>`;
   tbody.appendChild(tr);
 }
@@ -4888,6 +4998,7 @@ window.editQty=editQty; window.saveQty=saveQty;
 window.editPrice=editPrice; window.savePrice=savePrice; window.unlockMasterSync=unlockMasterSync; window.editCode=editCode; window.saveCode=saveCode; window.editItem=editItem; window.saveItem=saveItem;
 window.editDate=editDate; window.saveDate=saveDate;
 window.applyFilter=applyFilter; window.resetFilter=resetFilter;
+window.mselChange=mselChange; window.mselAll=mselAll; window.toggleMsel=toggleMsel; window.toggleVatCols=toggleVatCols;
 window.exportXLSX=exportXLSX; window.exportCSV=exportCSV;
 window.backupAll=backupAll; window.importData=importData;
 window.onMfSiteChange=onMfSiteChange; window.addMasterItem=addMasterItem;
