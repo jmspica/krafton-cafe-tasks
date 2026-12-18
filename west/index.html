@@ -2891,6 +2891,26 @@ function getDefaultSortedPurchase(data) {
   });
 }
 
+// 가계부 브랜드 묶음: 기본 순서는 그대로 두고, 같은 가맹점명(브랜드)끼리 붙여서 보여줌
+// 브랜드 묶음은 그 브랜드가 기본 순서에서 처음 나오는 자리에 옴. 가맹점명이 비어 있거나 하단 고정비면 제자리.
+const LEDGER_FIXED_BOTTOM = ['sqi','cardfee','tax','itsvc','copier'];
+function ledgerBrandKey(r) {
+  if (LEDGER_FIXED_BOTTOM.includes(r.fixedKey)) return null;
+  const v = String(r.autoBrand || r.vendor || '')
+    .replace(/\(주\)|㈜|주식회사/g, '').replace(/\s+/g, '').toLowerCase();
+  return (v && v !== '-') ? v : null;
+}
+function clusterLedgerByBrand(arr) {
+  const first = new Map();
+  const keyed = arr.map((r, i) => {
+    const k = ledgerBrandKey(r);
+    const key = k === null ? '#row' + i : k;
+    if (!first.has(key)) first.set(key, i);
+    return { r, i, key };
+  });
+  return keyed.sort((A, B) => (first.get(A.key) - first.get(B.key)) || (A.i - B.i)).map(x => x.r);
+}
+
 function getDefaultSortedLedger(data) {
   const TAX_ORDER  = ['식재','도서인쇄비-서식인쇄','소모품비-주방용품','용역수수료-기타용역',
     '수선비-공기구비품','전산용역비','신용카드수수료','세금과공과','복사기렌탈','기타수수료','여비교통비'];
@@ -2905,8 +2925,8 @@ function getDefaultSortedLedger(data) {
     if(ra!==rb) return ra-rb;
     return (a.date||'').localeCompare(b.date||'');
   });
-  return [...sortGrp(data.filter(r=>r.paytype!=='법인카드'),TAX_ORDER),
-          ...sortGrp(data.filter(r=>r.paytype==='법인카드'),CARD_ORDER)];
+  return [...clusterLedgerByBrand(sortGrp(data.filter(r=>r.paytype!=='법인카드'),TAX_ORDER)),
+          ...clusterLedgerByBrand(sortGrp(data.filter(r=>r.paytype==='법인카드'),CARD_ORDER))];
 }
 
 // ── 드래그 앤 드롭 이벤트 핸들러 ──
@@ -4725,8 +4745,8 @@ function renderLedgerTable() {
     sortedTax  = allSorted.filter(r => r.paytype !== '법인카드');
     sortedCard = allSorted.filter(r => r.paytype === '법인카드');
   } else {
-    sortedTax  = sortGroup(taxGroup, TAX_ORDER);
-    sortedCard = sortGroup(cardGroup, CARD_ORDER);
+    sortedTax  = clusterLedgerByBrand(sortGroup(taxGroup, TAX_ORDER));
+    sortedCard = clusterLedgerByBrand(sortGroup(cardGroup, CARD_ORDER));
   }
 
   const rowHtml = (r, i, arr) => {
@@ -4896,8 +4916,8 @@ function exportLedgerXLSX() {
     return (a.date||'').localeCompare(b.date||'');
   });
 
-  const taxGroup  = sortGroupX(data.filter(r => r.paytype !== '법인카드'), TAX_ORDER_X);
-  const cardGroup = sortGroupX(data.filter(r => r.paytype === '법인카드'), CARD_ORDER_X);
+  const taxGroup  = clusterLedgerByBrand(sortGroupX(data.filter(r => r.paytype !== '법인카드'), TAX_ORDER_X));
+  const cardGroup = clusterLedgerByBrand(sortGroupX(data.filter(r => r.paytype === '법인카드'), CARD_ORDER_X));
 
   const monthName = MONTHS[LCM];
   const wb = XLSX.utils.book_new();
