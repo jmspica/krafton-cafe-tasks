@@ -2403,12 +2403,80 @@ async function fixKkobakShakePrice() {
   }
 }
 
+// ══ 1회 이름 통일: 꼬박꼬밥 플러스 쉐이크 7종 (2026-12-18 사용자 요청) ══
+// 같은 맛의 쉐이크가 다른 이름으로 따로 있으면 '비브리브_꼬박꼬밥 플러스 쉐이크 {맛}맛(7EA)' 하나로 합침.
+//  - 마스터(4개 매장 공용): 맛마다 1개만 남김. 먼저 있던 품목의 uid·상품코드·구매필요를 살리고, 이름·단가(13,000/7)·분류는 새 기준으로.
+//  - 구매내역(매장별): 이 매장의 연도·월 데이터에서 옛 이름으로 적힌 쉐이크 행의 품목명만 새 이름으로 바꿈.
+// 각각 한 번만 돎 (마스터 = 어느 매장이든 끝나면, 구매내역 = 매장마다).
+const KKOBAK_NAME_KEY_M = 'masterSeed_kkobakShakeName_202612';
+const KKOBAK_NAME_KEY_P = 'purchaseFix_kkobakShakeName_202612';
+const kkobakCanon = f => '비브리브_꼬박꼬밥 플러스 쉐이크 ' + f + '맛(7EA)';
+function kkobakFlavorOf(name) {
+  const n = String(name || '').replace(/\s+/g, '');
+  if (!(n.includes('꼬밥') || n.includes('플러스쉐이크'))) return null;
+  return KKOBAK_FLAVORS.find(f => n.includes(f)) || null;
+}
+async function unifyKkobakShakeNames() {
+  // ① 공유 마스터
+  const flags = await Promise.all(ALL_STORES.map(([sid]) => get(ref(db, 'stores/' + sid + '/' + KKOBAK_NAME_KEY_M)).catch(() => null)));
+  if (!flags.some(s => s && s.exists())) {
+    let log = [];
+    const res = await runTransaction(ref(db, SHARED_MASTER_PATH), cur => {
+      if (cur === null) return cur;
+      log = [];
+      const arr = sharedArr(cur);
+      const groups = new Map();
+      arr.forEach((m, i) => { const f = kkobakFlavorOf(m.item); if (f) { if (!groups.has(f)) groups.set(f, []); groups.get(f).push(i); } });
+      const drop = new Set();
+      groups.forEach((idx, f) => {
+        const canon = kkobakCanon(f);
+        const items = idx.map(i => arr[i]);
+        const newOne = items.find(m => m.item === canon);
+        const keeperI = idx.find(i => arr[i].item !== canon) ?? idx[0];   // 먼저 있던(다른 이름) 품목을 살림
+        const keeper = arr[keeperI];
+        const base = newOne || keeper;
+        const code = items.map(m => m.code).find(c => c) || '';
+        const merged = { ...keeper, site: base.site, gubun: base.gubun, cat: base.cat, unit: base.unit, code, item: canon, price: KKOBAK_SHAKE_PRICE };
+        if (JSON.stringify(merged) !== JSON.stringify(keeper)) { arr[keeperI] = merged; }
+        idx.forEach(i => { if (i !== keeperI) drop.add(i); });
+        items.forEach(m => { if (m.item !== canon || items.length > 1) log.push(m.item); });
+      });
+      if (!log.length && !drop.size) return;   // 바꿀 것 없음
+      return sharedObj(arr.filter((_, i) => !drop.has(i)));
+    });
+    if ((res && res.snapshot && res.snapshot.exists()) || log.length === 0) {
+      await set(ref(db, MP + KKOBAK_NAME_KEY_M), { at: new Date().toISOString(), merged: log });
+    }
+  }
+  // ② 이 매장 구매내역
+  if (!(await get(ref(db, MP + KKOBAK_NAME_KEY_P))).exists()) {
+    const renamed = [];
+    for (let y = FIRST_YEAR; y <= Number(THIS_YEAR); y++) {
+      for (let mo = 0; mo < 12; mo++) {
+        const path = DBP + `purchase/${y}/${mo}`;
+        const snap = await get(ref(db, path));
+        if (!snap.exists()) continue;
+        const val = snap.val() || {};
+        const upd = {};
+        Object.keys(val).forEach(k => {
+          const r = val[k]; if (!r || !r.item) return;
+          const f = kkobakFlavorOf(r.item);
+          if (f && r.item !== kkobakCanon(f)) { upd[k + '/item'] = kkobakCanon(f); renamed.push(`${y}-${mo + 1} ${r.item}`); }
+        });
+        if (Object.keys(upd).length) await update(ref(db, path), upd);
+      }
+    }
+    await set(ref(db, MP + KKOBAK_NAME_KEY_P), { at: new Date().toISOString(), renamed });
+  }
+}
+
 // 마스터 로드 (공유 마스터 우선, DB가 비어 있으면 MASTER 기본값)
 async function loadMasterData() {
   try {
     try { await migrateSharedMaster(); } catch (e) { console.warn('공유 마스터 정리 실패 (다음 접속 때 다시 시도):', e); }
     try { await seedKkobakPlusShake(); } catch (e) { console.warn('신규 품목(꼬박꼬밥 플러스 쉐이크) 추가 실패 (다음 접속 때 다시 시도):', e); }
     try { await fixKkobakShakePrice(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 단가 수정 실패 (다음 접속 때 다시 시도):', e); }
+    try { await unifyKkobakShakeNames(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 이름 통일 실패 (다음 접속 때 다시 시도):', e); }
     const [snap, need] = await Promise.all([get(ref(db,SHARED_MASTER_PATH)), get(ref(db,MP + 'masterNeeded'))]);
     masterNeeded = need.exists() ? (need.val() || {}) : {};
     masterReady = true;
