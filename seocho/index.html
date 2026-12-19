@@ -2470,6 +2470,61 @@ async function unifyKkobakShakeNames() {
   }
 }
 
+// ══ 신규 품목 1회 추가: 노커피 콜라보 원두 10종 (2026-12-19, 2027년 1월부터 사용) ══
+// 품목명 = 원두명 + ' 1kg' (사용자 요청). 단가 = 부가세 포함가 ÷ 1.1 (×10÷11로 계산해 소수 오차 없이).
+// 사이트·구분·분류·단위는 마스터에 있는 보난자 원두 품목에서 가장 많이 쓰인 값을 복사 (없으면 카페/카페/식재/EA). 상품코드는 빈칸.
+// 이미 같은 이름(띄어쓰기 무시)이 있으면 건너뜀. 한 번 끝나면 매장별 표시를 남겨 다시 돌지 않음(나중에 지우거나 고쳐도 되돌리지 않음).
+const NOCOFFEE_SEED_KEY = 'masterSeed_noCoffeeBeans_202612';
+const NOCOFFEE_BEANS = [   // [원두명, 부가세 포함 1kg 단가]
+  ['크래프톤 블렌드', 39600],
+  ['노커피,노치킨 블렌드', 46200],
+  ['킹스크로스', 82500],
+  ['윤슬', 79200],
+  ['에티오피아 부르사 화이트 허니', 96800],
+  ['에티오피아 게뎁 단체 레드허니', 82500],
+  ['에티오피아 첼베사 G1 워시드', 69300],
+  ['케냐 캄왕기 워시드', 69300],
+  ['에티오피아 타리쿠까레 무라고 내추럴', 82500],
+  ['에티오피아 워르카 사카로 G1 워시드', 69300],
+];
+async function seedNoCoffeeBeans() {
+  const flags = await Promise.all(ALL_STORES.map(([sid]) => get(ref(db, 'stores/' + sid + '/' + NOCOFFEE_SEED_KEY)).catch(() => null)));
+  if (flags.some(s => s && s.exists())) return;
+  const nz = s => String(s || '').replace(/\s+/g, '');
+  let added = [], skipped = [], tplLog = null;
+  const res = await runTransaction(ref(db, SHARED_MASTER_PATH), cur => {
+    if (cur === null) return cur;
+    added = []; skipped = [];
+    const arr = sharedArr(cur);
+    const isBean = m => nz(m.item).startsWith('보난자_');
+    const base = arr.filter(isBean);
+    const pick = (k, def) => {
+      const cnt = new Map();
+      base.forEach(m => { if (m[k] !== undefined && m[k] !== '') cnt.set(JSON.stringify(m[k]), (cnt.get(JSON.stringify(m[k])) || 0) + 1); });
+      let best = null, n = 0; cnt.forEach((c, v) => { if (c > n) { n = c; best = v; } });
+      return best === null ? def : JSON.parse(best);
+    };
+    const tpl = { site: pick('site', '크래프톤서초카페점 카페'), gubun: pick('gubun', '카페'), cat: pick('cat', '식재'), unit: pick('unit', 'EA') };
+    tplLog = tpl;
+    const existing = new Set(arr.map(m => nz(m.item)));
+    const toAdd = [];
+    NOCOFFEE_BEANS.forEach(([bean, vatIncl]) => {
+      const name = bean + ' 1kg';
+      if (existing.has(nz(name))) { skipped.push(name); return; }
+      existing.add(nz(name));
+      toAdd.push({ site: tpl.site, gubun: tpl.gubun, cat: tpl.cat, code: '', item: name, unit: tpl.unit, price: vatIncl * 10 / 11, remark: '', uid: newMasterUid() });
+    });
+    added = toAdd.map(m => m.item);
+    if (!toAdd.length) return;   // 바꿀 것 없음 (트랜잭션 취소)
+    let at = -1; arr.forEach((m, i) => { if (isBean(m)) at = i; });
+    if (at < 0) arr.push(...toAdd); else arr.splice(at + 1, 0, ...toAdd);
+    return sharedObj(arr);
+  });
+  if ((res && res.snapshot && res.snapshot.exists()) || added.length === 0) {
+    await set(ref(db, MP + NOCOFFEE_SEED_KEY), { at: new Date().toISOString(), added, skipped, tpl: tplLog });
+  }
+}
+
 // 마스터 로드 (공유 마스터 우선, DB가 비어 있으면 MASTER 기본값)
 async function loadMasterData() {
   try {
@@ -2477,6 +2532,7 @@ async function loadMasterData() {
     try { await seedKkobakPlusShake(); } catch (e) { console.warn('신규 품목(꼬박꼬밥 플러스 쉐이크) 추가 실패 (다음 접속 때 다시 시도):', e); }
     try { await fixKkobakShakePrice(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 단가 수정 실패 (다음 접속 때 다시 시도):', e); }
     try { await unifyKkobakShakeNames(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 이름 통일 실패 (다음 접속 때 다시 시도):', e); }
+    try { await seedNoCoffeeBeans(); } catch (e) { console.warn('신규 품목(노커피 원두) 추가 실패 (다음 접속 때 다시 시도):', e); }
     const [snap, need] = await Promise.all([get(ref(db,SHARED_MASTER_PATH)), get(ref(db,MP + 'masterNeeded'))]);
     masterNeeded = need.exists() ? (need.val() || {}) : {};
     masterReady = true;
