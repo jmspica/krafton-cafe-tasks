@@ -2471,7 +2471,7 @@ async function unifyKkobakShakeNames() {
 }
 
 // ══ 신규 품목 1회 추가: 노커피 콜라보 원두 10종 (2026-12-19, 2027년 1월부터 사용) ══
-// 품목명 = 원두명 + ' 1kg' (사용자 요청). 단가 = 부가세 포함가 ÷ 1.1 (×10÷11로 계산해 소수 오차 없이).
+// 품목명 = '노커피_' + 원두명 + ' 1kg' (사용자 요청, 보난자_와 같은 업체명 접두어). 단가 = 부가세 포함가 ÷ 1.1 (×10÷11로 계산해 소수 오차 없이).
 // 사이트·구분·분류·단위는 마스터에 있는 보난자 원두 품목에서 가장 많이 쓰인 값을 복사 (없으면 카페/카페/식재/EA). 상품코드는 빈칸.
 // 이미 같은 이름(띄어쓰기 무시)이 있으면 건너뜀. 한 번 끝나면 매장별 표시를 남겨 다시 돌지 않음(나중에 지우거나 고쳐도 되돌리지 않음).
 const NOCOFFEE_SEED_KEY = 'masterSeed_noCoffeeBeans_202612';
@@ -2487,6 +2487,66 @@ const NOCOFFEE_BEANS = [   // [원두명, 부가세 포함 1kg 단가]
   ['에티오피아 타리쿠까레 무라고 내추럴', 82500],
   ['에티오피아 워르카 사카로 G1 워시드', 69300],
 ];
+const noCoffeeName = bean => '노커피_' + bean + ' 1kg';
+
+// ══ 1회 이름 변경: 노커피 원두 10종에 '노커피_' 접두어 붙이기 (2026-12-19 사용자 요청) ══
+//  - 마스터(4개 매장 공용): '윤슬 1kg' → '노커피_윤슬 1kg'. 새 이름이 이미 따로 있으면 옛 줄은 지우고 상품코드만 옮김.
+//  - 구매내역(매장별): 이 매장의 연도·월 데이터에서 옛 이름으로 적힌 행의 품목명만 새 이름으로 바꿈.
+// 각각 한 번만 돎 (마스터 = 어느 매장이든 끝나면, 구매내역 = 매장마다). 반드시 seedNoCoffeeBeans보다 먼저 실행.
+const NOCOFFEE_NAME_KEY_M = 'masterSeed_noCoffeePrefix_202612';
+const NOCOFFEE_NAME_KEY_P = 'purchaseFix_noCoffeePrefix_202612';
+async function prefixNoCoffeeNames() {
+  const nz = s => String(s || '').replace(/\s+/g, '');
+  const oldToNew = new Map(NOCOFFEE_BEANS.map(([bean]) => [nz(bean + ' 1kg'), noCoffeeName(bean)]));
+  // ① 공유 마스터
+  const flags = await Promise.all(ALL_STORES.map(([sid]) => get(ref(db, 'stores/' + sid + '/' + NOCOFFEE_NAME_KEY_M)).catch(() => null)));
+  if (!flags.some(s => s && s.exists())) {
+    let log = [];
+    const res = await runTransaction(ref(db, SHARED_MASTER_PATH), cur => {
+      if (cur === null) return cur;
+      log = [];
+      const arr = sharedArr(cur);
+      const drop = new Set();
+      arr.forEach((m, i) => {
+        const nn = oldToNew.get(nz(m.item));
+        if (!nn) return;
+        const j = arr.findIndex((x, k) => k !== i && nz(x.item) === nz(nn));
+        if (j >= 0) {   // 새 이름 줄이 이미 있음 → 옛 줄은 빼고, 새 줄에 상품코드가 비어 있으면 옮김
+          if (!arr[j].code && m.code) arr[j] = { ...arr[j], code: m.code };
+          drop.add(i);
+        } else {
+          arr[i] = { ...m, item: nn };
+        }
+        log.push(m.item);
+      });
+      if (!log.length) return;   // 바꿀 것 없음
+      return sharedObj(arr.filter((_, i) => !drop.has(i)));
+    });
+    if ((res && res.snapshot && res.snapshot.exists()) || log.length === 0) {
+      await set(ref(db, MP + NOCOFFEE_NAME_KEY_M), { at: new Date().toISOString(), renamed: log });
+    }
+  }
+  // ② 이 매장 구매내역
+  if (!(await get(ref(db, MP + NOCOFFEE_NAME_KEY_P))).exists()) {
+    const renamed = [];
+    for (let y = FIRST_YEAR; y <= Number(THIS_YEAR) + 1; y++) {
+      for (let mo = 0; mo < 12; mo++) {
+        const path = DBP + `purchase/${y}/${mo}`;
+        const snap = await get(ref(db, path));
+        if (!snap.exists()) continue;
+        const val = snap.val() || {};
+        const upd = {};
+        Object.keys(val).forEach(k => {
+          const r = val[k]; if (!r || !r.item) return;
+          const nn = oldToNew.get(nz(r.item));
+          if (nn && r.item !== nn) { upd[k + '/item'] = nn; renamed.push(`${y}-${mo + 1} ${r.item}`); }
+        });
+        if (Object.keys(upd).length) await update(ref(db, path), upd);
+      }
+    }
+    await set(ref(db, MP + NOCOFFEE_NAME_KEY_P), { at: new Date().toISOString(), renamed });
+  }
+}
 async function seedNoCoffeeBeans() {
   const flags = await Promise.all(ALL_STORES.map(([sid]) => get(ref(db, 'stores/' + sid + '/' + NOCOFFEE_SEED_KEY)).catch(() => null)));
   if (flags.some(s => s && s.exists())) return;
@@ -2509,7 +2569,7 @@ async function seedNoCoffeeBeans() {
     const existing = new Set(arr.map(m => nz(m.item)));
     const toAdd = [];
     NOCOFFEE_BEANS.forEach(([bean, vatIncl]) => {
-      const name = bean + ' 1kg';
+      const name = noCoffeeName(bean);
       if (existing.has(nz(name))) { skipped.push(name); return; }
       existing.add(nz(name));
       toAdd.push({ site: tpl.site, gubun: tpl.gubun, cat: tpl.cat, code: '', item: name, unit: tpl.unit, price: vatIncl * 10 / 11, remark: '', uid: newMasterUid() });
@@ -2532,6 +2592,7 @@ async function loadMasterData() {
     try { await seedKkobakPlusShake(); } catch (e) { console.warn('신규 품목(꼬박꼬밥 플러스 쉐이크) 추가 실패 (다음 접속 때 다시 시도):', e); }
     try { await fixKkobakShakePrice(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 단가 수정 실패 (다음 접속 때 다시 시도):', e); }
     try { await unifyKkobakShakeNames(); } catch (e) { console.warn('꼬박꼬밥 플러스 쉐이크 이름 통일 실패 (다음 접속 때 다시 시도):', e); }
+    try { await prefixNoCoffeeNames(); } catch (e) { console.warn('노커피 원두 이름 변경 실패 (다음 접속 때 다시 시도):', e); }
     try { await seedNoCoffeeBeans(); } catch (e) { console.warn('신규 품목(노커피 원두) 추가 실패 (다음 접속 때 다시 시도):', e); }
     const [snap, need] = await Promise.all([get(ref(db,SHARED_MASTER_PATH)), get(ref(db,MP + 'masterNeeded'))]);
     masterNeeded = need.exists() ? (need.val() || {}) : {};
