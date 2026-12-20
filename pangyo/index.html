@@ -1542,6 +1542,19 @@ tr.sort-active { background:#fffbeb !important; }
 #privacyCover .pc-logo{background:#fff;border-radius:14px;padding:22px 30px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
 #privacyCover .pc-logo img{display:block;width:280px;max-width:60vw;height:auto;pointer-events:none;-webkit-user-drag:none}
 </style>
+<style>
+/* ── 헤더 매장 전환 드롭다운 (2026-12-20) ── */
+.store-switch{position:relative;display:inline-block}
+.store-switch-btn{background:none;border:none;padding:0 2px;margin:0;font:inherit;font-weight:700;color:#2563eb;cursor:pointer;border-radius:4px}
+.store-switch-btn:hover,.store-switch-btn[aria-expanded="true"]{background:#eff6ff}
+.store-switch-btn .caret{font-size:.8em;margin-left:2px}
+.store-switch-menu{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:150px;background:#fff;border:1px solid #dde3ea;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:4px;z-index:300;font-size:14px;font-weight:500}
+.store-switch.open .store-switch-menu{display:block}
+.store-switch-menu a{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:6px;color:#1a3a5c;text-decoration:none;white-space:nowrap}
+.store-switch-menu a:hover,.store-switch-menu a:focus{background:#eff6ff;outline:none}
+.store-switch-menu a.current{font-weight:700;color:#2563eb}
+.store-switch-menu .now{font-size:12px;color:#2563eb}
+</style>
 </head>
 
 
@@ -1579,7 +1592,7 @@ tr.sort-active { background:#fffbeb !important; }
 <div class="header">
   <div class="header-logo">
     <span class="icon">☕</span>
-    <span class="title">크래프톤 판교카페 현지구매 관리대장</span>
+    <span class="title">크래프톤 <span class="store-switch" id="storeSwitch"><button type="button" class="store-switch-btn" aria-haspopup="true" aria-expanded="false" title="다른 매장으로 이동">판교<span class="caret">▾</span></button><span class="store-switch-menu" role="menu"><a href="../seocho/" role="menuitem">서초점</a><a href="../yeoksam/" role="menuitem">역삼점</a><a href="../west/" role="menuitem">웨스트점</a><a href="../pangyo/" class="current" role="menuitem" aria-current="page">판교점<span class="now">✓ 지금</span></a></span></span>카페 현지구매 관리대장</span>
     <select id="yearSelect" class="year-select" onchange="switchYear(this.value)" title="연도 선택"></select>
   </div>
   <div class="header-actions">
@@ -5507,6 +5520,23 @@ async function initApp() {
       if(Date.now()-lastChord<500){ e.preventDefault(); e.stopPropagation(); }
     },true);
   });
+})();
+</script>
+<script>
+// ── 헤더 매장 전환 드롭다운 (2026-12-20) ──
+(function(){
+  var wrap=document.getElementById('storeSwitch');
+  if(!wrap) return;
+  var btn=wrap.querySelector('.store-switch-btn');
+  function close(){wrap.classList.remove('open');btn.setAttribute('aria-expanded','false');}
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open=!wrap.classList.contains('open');
+    wrap.classList.toggle('open',open);
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  });
+  document.addEventListener('click',function(e){ if(!wrap.contains(e.target)) close(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&wrap.classList.contains('open')){ close(); btn.focus(); } });
 })();
 </script>
 </body>
