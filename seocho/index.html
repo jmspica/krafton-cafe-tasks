@@ -3736,10 +3736,10 @@ function filterItems(query){
   const gubun=document.getElementById('f_gubun').value;
   if(gubun==='콜라보'){const cp=pool.filter(m=>m.gubun==='콜라보'); if(cp.length) pool=cp;}
   if(query.trim()){
-    const q=query.trim().toLowerCase();
-    pool=pool.filter(m=>m.item.toLowerCase().includes(q)||(m.code&&m.code.toLowerCase().includes(q)));
+    const vs=hanVariants(query);
+    pool=pool.filter(m=>hanMatch(vs,m.item,m.code));
   }
-  buildDropdown([...pool].sort((a,b)=>a.item.localeCompare(b.item)));
+  buildDropdown([...pool].sort((a,b)=>a.item.localeCompare(b.item,'ko')));
   document.getElementById('itemDropdown').classList.add('open');
 }
 function openDropdown(){filterItems(document.getElementById('f_item_search').value);}
@@ -3767,7 +3767,7 @@ function formCatOptions(site){
   const cats=new Set(masterData.filter(m=>!site||m.site===site).map(m=>m.cat).filter(c=>c&&c!=='콜라보'));
   cats.add('식재');
   const rank=c=>{const i=FORM_CAT_ORDER.indexOf(c);return i<0?99:i;};
-  const list=[...cats].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+  const list=[...cats].sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b,'ko'));
   return '<option value="">선택</option>'+list.map(c=>`<option value="${c}">${c}</option>`).join('');
 }
 function onSiteChange(){
@@ -4015,7 +4015,7 @@ function applyFilter(){
     site:mselValues('flt_site'),
     cat:mselValues('flt_cat'),
     gubun:mselValues('flt_gubun'),
-    item:(document.getElementById('flt_item')?.value||'').toLowerCase().trim(),
+    item:(document.getElementById('flt_item')?.value||'').trim(),
   };renderTable();
 }
 function resetFilter(){
@@ -4052,7 +4052,7 @@ function getFilteredData(){
   if(f.site.length)  data=data.filter(r=>f.site.includes(r.site));
   if(f.cat.length)   data=data.filter(r=>f.cat.includes(r.cat));
   if(f.gubun.length) data=data.filter(r=>f.gubun.includes(r.gubun));
-  if(f.item)     data=data.filter(r=>r.item.toLowerCase().includes(f.item));
+  if(f.item)     {const vs=hanVariants(f.item);data=data.filter(r=>hanMatch(vs,r.item));}
   return data;
 }
 
@@ -4315,9 +4315,9 @@ function resetMasterFormFull(){
 }
 function renderMasterTable(query){
   if (query !== undefined) masterSearchQuery = query; // 명시적으로 전달된 경우만 갱신
-  const q = (masterSearchQuery||'').toLowerCase().trim();
+  const q = (masterSearchQuery||'').trim();
   let data=[...masterData];
-  if(q)data=data.filter(m=>m.item.toLowerCase().includes(q)||(m.code&&m.code.toLowerCase().includes(q)));
+  if(q){const vs=hanVariants(q);data=data.filter(m=>hanMatch(vs,m.item,m.code));}
   data.sort((a,b)=>{
     const rk=x=>x.gubun==='콜라보'?CAT_ORDER.length:CAT_ORDER.indexOf(x.cat);
     const ci=rk(a)-rk(b);
@@ -4939,13 +4939,9 @@ function resetLedgerFilter() {
 function getLedgerFiltered() {
   let data = glc();
   const gubun = document.getElementById('lflt_gubun')?.value || '';
-  const text  = (document.getElementById('lflt_text')?.value || '').toLowerCase().trim();
+  const text  = (document.getElementById('lflt_text')?.value || '').trim();
   if (gubun) data = data.filter(r => r.gubun === gubun);
-  if (text)  data = data.filter(r =>
-    (r.account||'').toLowerCase().includes(text) ||
-    (r.desc||'').toLowerCase().includes(text) ||
-    (r.vendor||'').toLowerCase().includes(text)
-  );
+  if (text)  { const vs = hanVariants(text); data = data.filter(r => hanMatch(vs, r.account, r.desc, r.vendor)); }
   return data;
 }
 
@@ -5288,6 +5284,83 @@ function setupLedgerRealtimeSync() {
 
 
 // 전역 함수 노출 (HTML onclick에서 호출)
+
+// ══ 한영 자동변환 검색 (영문 상태로 친 글자를 두벌식 한글로 바꿔서도 찾기) ══
+// 윈도우 한/영 상태는 웹페이지가 바꿀 수 없어서, 영문으로 쳐도 한글로 바꿔 검색하고,
+// 영문 그대로는 결과가 없고 한글로는 있을 때 검색칸 글자도 한글로 바꿔 줍니다.
+const _HK={q:'ㅂ',w:'ㅈ',e:'ㄷ',r:'ㄱ',t:'ㅅ',y:'ㅛ',u:'ㅕ',i:'ㅑ',o:'ㅐ',p:'ㅔ',a:'ㅁ',s:'ㄴ',d:'ㅇ',f:'ㄹ',g:'ㅎ',h:'ㅗ',j:'ㅓ',k:'ㅏ',l:'ㅣ',z:'ㅋ',x:'ㅌ',c:'ㅊ',v:'ㅍ',b:'ㅠ',n:'ㅜ',m:'ㅡ',Q:'ㅃ',W:'ㅉ',E:'ㄸ',R:'ㄲ',T:'ㅆ',O:'ㅒ',P:'ㅖ'};
+const _HKR={};Object.entries(_HK).forEach(([k,v])=>{if(!_HKR[v])_HKR[v]=k;});
+const _HCHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',_HJUNG='ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const _HJONG=['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const _HV2={'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ'};
+const _HC2={'ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ'};
+const _HSPLIT={};Object.entries({..._HV2,..._HC2}).forEach(([k,v])=>{_HSPLIT[v]=k;});
+const _hIsV=j=>_HJUNG.includes(j);
+function _hToKeys(ch){
+  const c=ch.charCodeAt(0);
+  const jk=j=>(_HSPLIT[j]||j).split('').map(x=>_HKR[x]||x).join('');
+  if(c>=0xAC00&&c<=0xD7A3){const n=c-0xAC00;return jk(_HCHO[Math.floor(n/588)])+jk(_HJUNG[Math.floor(n%588/28)])+jk(_HJONG[n%28]);}
+  if(_HKR[ch]||_HSPLIT[ch]) return jk(ch);
+  return null;
+}
+function _hCompose(jamos){
+  let out='',cho='',jung='',jong=[];
+  const flush=()=>{
+    if(cho&&jung){const jg=jong.length?(jong.length>1?_HC2[jong.join('')]:jong[0]):'';out+=String.fromCharCode(0xAC00+_HCHO.indexOf(cho)*588+_HJUNG.indexOf(jung)*28+_HJONG.indexOf(jg));}
+    else out+=cho+jung;
+    cho='';jung='';jong=[];
+  };
+  for(const j of jamos){
+    if(_hIsV(j)){
+      if(cho&&jong.length){const mv=jong.pop();flush();cho=mv;jung=j;}
+      else if(jung&&_HV2[jung+j]) jung=_HV2[jung+j];
+      else if(cho&&!jung) jung=j;
+      else {flush();jung=j;}
+    } else {
+      if(cho&&jung){
+        if(!jong.length&&_HJONG.includes(j)) jong=[j];
+        else if(jong.length===1&&_HC2[jong[0]+j]) jong.push(j);
+        else {flush();cho=j;}
+      } else {flush();cho=j;}
+    }
+  }
+  flush();return out;
+}
+function engToKor(str){
+  return String(str||'').replace(/[A-Za-z\u3131-\u318E\uAC00-\uD7A3]+/g,seg=>{
+    if(!/[A-Za-z]/.test(seg)) return seg;
+    let keys='';for(const ch of seg){keys+=_hToKeys(ch)??ch;}
+    const jam=[...keys].map(k=>_HK[k]||_HK[k.toLowerCase()]||k);
+    return _hCompose(jam);
+  });
+}
+function hanVariants(q){
+  q=String(q||'').trim();if(!q) return [];
+  const v=[q.toLowerCase()];
+  if(/[A-Za-z]/.test(q)){const k=engToKor(q).toLowerCase();if(k!==v[0])v.push(k);}
+  return v;
+}
+function hanMatch(vs,...texts){
+  if(!vs||!vs.length) return true;
+  return texts.some(t=>{t=(t??'').toString().toLowerCase();return !!t&&vs.some(v=>t.includes(v));});
+}
+const HAN_FIELDS={
+  f_item_search:()=>masterData.map(m=>[m.item,m.code]),
+  flt_item:()=>gc().map(r=>[r.item]),
+  masterSearchInput:()=>masterData.map(m=>[m.item,m.code]),
+  lflt_text:()=>glc().map(r=>[r.account,r.desc,r.vendor]),
+};
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(!el||!HAN_FIELDS[el.id]||e.isComposing) return;
+  const v=el.value;if(!/[A-Za-z]/.test(v)) return;
+  const k=engToKor(v);if(k===v) return;
+  let rows;try{rows=HAN_FIELDS[el.id]()||[];}catch(_){return;}
+  const has=q=>{q=q.trim().toLowerCase();return !!q&&rows.some(r=>r.some(t=>(t??'').toString().toLowerCase().includes(q)));};
+  if(!has(v)&&has(k)){el.value=k;try{el.setSelectionRange(k.length,k.length);}catch(_){}}
+},true);
+window.engToKor=engToKor;
+
 window.switchPage=switchPage; window.switchMonth=switchMonth; window.switchYear=switchYear;
 window.onSiteChange=onSiteChange; window.onCatChange=onCatChange; window.onGubunChange=onGubunChange;
 window.filterItems=filterItems; window.openDropdown=openDropdown;
