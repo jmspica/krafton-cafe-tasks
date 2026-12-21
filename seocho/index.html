@@ -2891,7 +2891,7 @@ async function toggleSanpum(id) {
 }
 
 // ══ 사전품의 토글 (가계부) ════════════════════════════════════════════════════
-// ── 가계부 체크 (세금계산서 발행 taxIssued · 품의상신 submitted · 결재완료 approved) ──
+// ── 가계부 체크 (세금계산서 발행 taxIssued · 품의상신 submitted · 결재완료 approved · 금액(부가세 제외) 빨간 굵은 표시 amtMark) ──
 async function toggleLedgerCk(id, key) {
   const data = glc(), row = data.find(r => r.id === id);
   if (!row) return;
@@ -5021,7 +5021,7 @@ function renderLedgerTable() {
     <td class="lcenter" style="${editStyle};font-family:monospace;white-space:nowrap" title="클릭하여 날짜 수정" onclick="editLedgerField(${r.id},'date',this)">${r.date||'-'}</td>
     <td class="lnum" style="${editStyle}" title="클릭하여 Total 수정" onclick="editLedgerTotal(${r.id},this)">${r.total ? Math.round(r.total).toLocaleString() : '-'}</td>
     <td class="lnum" style="color:#888;cursor:pointer" title="${r.taxFree?'비과세 (클릭하면 과세로 변경)':'클릭하면 비과세로 변경 (부가세 0)'}" onclick="toggleLedgerTaxFree(${r.id})">${r.taxFree ? '<span class="taxfree-badge">비과세</span>' : (r.vat ? Math.round(r.vat).toLocaleString() : '-')}</td>
-    <td class="lnum" style="color:#888">${r.amt ? Math.round(r.amt).toLocaleString() : '-'}</td>
+    <td class="lnum" style="cursor:pointer;${r.amtMark?'color:#dc2626;font-weight:800':'color:#888'}" title="${r.amtMark?'표시됨 (클릭하면 원래대로)':'클릭하면 빨간 굵은 글씨로 표시'}" onclick="toggleLedgerCk(${r.id},'amtMark')">${r.amt ? Math.round(r.amt).toLocaleString() : '-'}</td>
     <td style="${editStyle}" title="클릭하여 계정명 수정" onclick="editLedgerAccount(${r.id},this)">${r.account||'-'}</td>
     <td class="lcenter"><span class="gbadge-${r.gubun||'비식재'}">${r.gubun||''}</span></td>
     <td style="${editStyle};max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.autoBrand?'현지구매 자동 합산 (직접 수정해도 다음 반영 시 덮어써짐)':(r.desc||'')+' (클릭하여 수정)'}" onclick="editLedgerField(${r.id},'desc',this)">${r.autoBrand?'🔗 ':''}${r.desc||'-'}</td>
