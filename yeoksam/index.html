@@ -635,6 +635,8 @@ tr.dragging {
 /* 드롭 대상 위 */
 tr.drag-over-top    { border-top:3px solid #1a3a5c !important; }
 tr.drag-over-bottom { border-bottom:3px solid #1a3a5c !important; }
+tr.drag-over-top td    { box-shadow: inset 0 3px 0 #1a3a5c; }
+tr.drag-over-bottom td { box-shadow: inset 0 -3px 0 #1a3a5c; }
 
 tr.sort-active { background:#fffbeb !important; }
 
@@ -1301,6 +1303,8 @@ tr.dragging {
 /* 드롭 대상 위 */
 tr.drag-over-top    { border-top:3px solid #1a3a5c !important; }
 tr.drag-over-bottom { border-bottom:3px solid #1a3a5c !important; }
+tr.drag-over-top td    { box-shadow: inset 0 3px 0 #1a3a5c; }
+tr.drag-over-bottom td { box-shadow: inset 0 -3px 0 #1a3a5c; }
 
 tr.sort-active { background:#fffbeb !important; }
 
@@ -2059,6 +2063,7 @@ tr.sort-active { background:#fffbeb !important; }
           <h3 id="ltblTitle">가계부 내역</h3>
           <div style="display:flex;gap:8px;align-items:center">
             <span class="tbl-cnt" id="lRowCnt">0건</span>
+            <button class="sort-mode-btn" id="ledgerSortResetBtn" onclick="resetLedgerOrder()" style="display:none" title="직접 옮긴 순서를 지우고 기본 규칙으로 되돌림">↺ 기본 순서</button>
             <button class="sort-mode-btn" id="ledgerSortModeBtn" onclick="toggleLedgerSortMode()">⇅ 순서 변경</button>
             <button class="btn btn-excel btn-sm" onclick="exportLedgerXLSX()">📊 Excel</button>
           </div>
@@ -3013,7 +3018,9 @@ function toggleLedgerSortMode() {
     btn.textContent = ledgerSortMode ? '✓ 완료' : '⇅ 순서 변경';
     btn.classList.toggle('active', ledgerSortMode);
   }
-  if (!ledgerSortMode) saveLedgerOrder();
+  const rbtn = document.getElementById('ledgerSortResetBtn');
+  if (rbtn) rbtn.style.display = ledgerSortMode ? '' : 'none';
+  if (!ledgerSortMode && ledgerOrderDirty) { saveLedgerOrder(); ledgerOrderDirty = false; }
   renderLedgerTable();
 }
 
@@ -3031,13 +3038,15 @@ async function loadPurchaseOrder() {
 }
 async function saveLedgerOrder() {
   if (!ledgerManualOrder) return;
-  try { await set(ref(db, DBP+`manualOrder/ledger/${LYEAR}/${LCM}`), ledgerManualOrder); }
+  // {v:2, ids} 형태로 저장. 예전 배열 형태는 실제로 옮긴 순서가 아니라 기본 순서를 찍어둔 것이라 무시함
+  try { await set(ref(db, DBP+`manualOrder/ledger/${LYEAR}/${LCM}`), { v: 2, ids: ledgerManualOrder }); }
   catch(e) { console.warn('가계부 순서 저장 실패:', e); }
 }
 async function loadLedgerOrder() {
   try {
     const snap = await get(ref(db, DBP+`manualOrder/ledger/${LYEAR}/${LCM}`));
-    ledgerManualOrder = snap.exists() ? snap.val() : null;
+    const v = snap.exists() ? snap.val() : null;
+    ledgerManualOrder = (v && v.v === 2 && v.ids) ? Object.values(v.ids).map(Number) : null;
   } catch(e) { ledgerManualOrder = null; }
 }
 
@@ -3165,7 +3174,9 @@ function ledgerBrandKey(r) {
   if (LEDGER_FIXED_BOTTOM.includes(r.fixedKey)) return null;
   const v = String(r.autoBrand || r.vendor || '')
     .replace(/\(주\)|㈜|주식회사/g, '').replace(/\s+/g, '').toLowerCase();
-  return (v && v !== '-') ? v : null;
+  if (!v || v === '-') return null;
+  // 식재와 비식재는 서로 섞지 않음: 같은 가맹점이라도 식재는 식재끼리, 비식재는 비식재끼리만 묶음
+  return (r.account === '식재' ? '식재|' : '비식재|') + v;
 }
 function clusterLedgerByBrand(arr) {
   const first = new Map();
@@ -3194,6 +3205,33 @@ function getDefaultSortedLedger(data) {
   });
   return [...clusterLedgerByBrand(sortGrp(data.filter(r=>r.paytype!=='법인카드'),TAX_ORDER)),
           ...clusterLedgerByBrand(sortGrp(data.filter(r=>r.paytype==='법인카드'),CARD_ORDER))];
+}
+
+// 가계부 수동 순서 적용: 저장된 순서를 그대로 쓰고, 순서에 없는 새 행은
+// 기본 규칙(계정 순서 → 날짜 → 가맹점 묶음)에서 바로 앞에 오는 행 뒤에 끼워 넣음.
+// 그래서 새로 입력한 식재는 식재 사이에, 비식재는 비식재 사이에 들어감.
+let ledgerOrderDirty = false;
+function applyLedgerManualOrder(data) {
+  const def = getDefaultSortedLedger(data);
+  if (!Array.isArray(ledgerManualOrder) || !ledgerManualOrder.length) return def;
+  const pos = new Map();
+  ledgerManualOrder.forEach((id, i) => { const n = Number(id); if (!pos.has(n)) pos.set(n, i); });
+  const result = data.filter(r => pos.has(Number(r.id)))
+    .sort((a, b) => pos.get(Number(a.id)) - pos.get(Number(b.id)));
+  def.forEach((r, j) => {
+    if (pos.has(Number(r.id))) return;
+    const at = j === 0 ? 0 : result.indexOf(def[j - 1]) + 1;
+    result.splice(at, 0, r);
+  });
+  return result;
+}
+async function resetLedgerOrder() {
+  ledgerManualOrder = null;
+  ledgerOrderDirty = false;
+  try { await set(ref(db, DBP+`manualOrder/ledger/${LYEAR}/${LCM}`), null); }
+  catch(e) { console.warn('가계부 순서 초기화 실패:', e); }
+  renderLedgerTable();
+  toast('가계부를 기본 순서(계정 → 날짜 → 가맹점 묶음)로 되돌렸습니다.', 'ok');
 }
 
 // ── 드래그 앤 드롭 이벤트 핸들러 ──
@@ -3264,9 +3302,7 @@ function reorderPurchase(dragId, overId, pos) {
 
 function reorderLedger(dragId, overId, pos) {
   const all = glc();
-  let order = ledgerManualOrder
-    ? ledgerManualOrder.map(id => all.find(r=>r.id===id)).filter(Boolean)
-    : getDefaultSortedLedger(all);
+  let order = applyLedgerManualOrder(all);
 
   const fromIdx = order.findIndex(r => r.id === dragId);
   const toIdx   = order.findIndex(r => r.id === overId);
@@ -3278,6 +3314,7 @@ function reorderLedger(dragId, overId, pos) {
   order.splice(adjusted, 0, moved);
 
   ledgerManualOrder = order.map(r => r.id);
+  ledgerOrderDirty = true;
   renderLedgerTable();
 }
 
@@ -4101,7 +4138,7 @@ function renderTable(){
     const catCls='cat cat-'+r.cat.replace(/\s/g,'');
 
     return `<tr class="${allDone?'done':''}${purchaseSortMode?' sort-active':''}" data-id="${r.id}"
-      ondragover="onDragOver(event,this,${r.id})">
+      ondragover="onDragOver(event,this,${r.id})" ondrop="event.preventDefault()">
       <td class="center" style="color:#aaa;font-size:12px;padding:0">
         ${purchaseSortMode ? `<div class="order-btns-cell"><span class="drag-handle" draggable="true" ondragstart="onDragStart(event,'purchase',${r.id})" ondragend="onDragEnd(event)" ontouchstart="onTouchStart(event,'purchase',${r.id})">⠿</span></div>` : `<span style="color:#aaa;font-size:12px">${i+1}</span>`}
       </td>
@@ -4862,9 +4899,15 @@ function renderLedgerTabs() {
 }
 
 async function switchLedgerMonth(idx) {
+  if (ledgerSortMode) {
+    toast('순서 변경을 먼저 완료한 뒤 달을 바꾸세요.', 'err');
+    return;
+  }
   LCM = idx;
+  ledgerOrderDirty = false;
   showLoading(true);
   await loadLedgerData(idx);
+  await loadLedgerOrder();
   await ensureFixedExpenses(idx);
   showLoading(false);
   renderLedgerTabs();
@@ -4966,12 +5009,8 @@ function renderLedgerTable() {
 
   // 수동 순서 모드 처리
   let allSorted;
-  if (ledgerSortMode && ledgerManualOrder) {
-    const orderMap = new Map(ledgerManualOrder.map((id,i)=>[id,i]));
-    allSorted = [...data].sort((a,b)=>(orderMap.get(a.id)??9999)-(orderMap.get(b.id)??9999));
-  } else if (ledgerSortMode) {
-    allSorted = getDefaultSortedLedger(data);
-    ledgerManualOrder = allSorted.map(r=>r.id);
+  if (ledgerSortMode || (Array.isArray(ledgerManualOrder) && ledgerManualOrder.length)) {
+    allSorted = applyLedgerManualOrder(data);
   }
 
   // 각 그룹 내 정렬: 고정비 우선순위 → 날짜순
@@ -5004,7 +5043,7 @@ function renderLedgerTable() {
   });
 
   let sortedTax, sortedCard;
-  if (ledgerSortMode && allSorted) {
+  if (allSorted) {
     sortedTax  = allSorted.filter(r => r.paytype !== '법인카드');
     sortedCard = allSorted.filter(r => r.paytype === '법인카드');
   } else {
@@ -5015,7 +5054,7 @@ function renderLedgerTable() {
   const rowHtml = (r, i, arr) => {
     const editStyle = 'cursor:pointer;text-decoration:underline dotted #aaa';
     return `<tr class="${ledgerSortMode?'sort-active':''}${r.autoBrand?' auto-sync-row':''}" data-id="${r.id}"
-      ondragover="onDragOver(event,this,${r.id})">
+      ondragover="onDragOver(event,this,${r.id})" ondrop="event.preventDefault()">
     <td class="lcenter" style="color:#aaa;font-size:12px;padding:0">
       ${ledgerSortMode ? `<div class="order-btns-cell"><span class="drag-handle" draggable="true" ondragstart="onDragStart(event,'ledger',${r.id})" ondragend="onDragEnd(event)" ontouchstart="onTouchStart(event,'ledger',${r.id})">⠿</span></div>` : `<span style="color:#aaa;font-size:12px">${i+1}</span>`}
     </td>
@@ -5407,6 +5446,8 @@ window.moveLedgerRow=moveLedgerRow;
 window.toggleSanpum=toggleSanpum;
 window.toggleSortMode=toggleSortMode;
 window.startDrag=startDrag;
+window.onDragStart=onDragStart; window.onDragOver=onDragOver; window.onDragEnd=onDragEnd; window.onTouchStart=onTouchStart;
+window.resetLedgerOrder=resetLedgerOrder;
 window.toggleLedgerSanpum=toggleLedgerSanpum;
 window.renderSanpumPage=renderSanpumPage;
 window.resolveSanpum=resolveSanpum;
