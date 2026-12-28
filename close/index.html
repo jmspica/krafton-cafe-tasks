@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📋 크래프톤카페 월마감 현황판</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f4f6f9; color:#1f2937; font-family:'Noto Sans KR', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size:13px; }
+  a { color:#1a3a5c; }
+  .topbar { background:#1a3a5c; color:#fff; padding:12px 18px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; position:sticky; top:0; z-index:5; }
+  .topbar h1 { font-size:16px; margin:0; font-weight:700; }
+  .topbar .sp { flex:1; }
+  .topbar select, .topbar button { font:inherit; font-size:12px; border:0; border-radius:6px; padding:6px 10px; background:#fff; color:#1a3a5c; cursor:pointer; }
+  .topbar button.ghost { background:rgba(255,255,255,.14); color:#fff; }
+  .topbar .who { font-size:11px; opacity:.8; }
+  .wrap { max-width:1180px; margin:0 auto; padding:16px; }
+  .lead { font-size:14px; font-weight:500; color:#1a3a5c; margin:2px 0 14px; line-height:1.6; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
+  .tile { background:#fff; border:1px solid #dde3ea; border-radius:10px; padding:12px 14px; }
+  .tile .lbl { font-size:11px; color:#64748b; margin-bottom:4px; }
+  .tile .val { font-size:22px; font-weight:700; color:#1a3a5c; font-variant-numeric:tabular-nums; }
+  .tile .sub { font-size:11px; color:#94a3b8; margin-top:2px; }
+  .tile.warn .val { color:#b45309; } .tile.bad .val { color:#dc2626; } .tile.ok .val { color:#15803d; }
+  .card { background:#fff; border:1px solid #dde3ea; border-radius:10px; padding:14px 16px; margin-bottom:14px; }
+  .card h2 { font-size:14px; margin:0 0 4px; color:#1a3a5c; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .card .desc { font-size:11px; color:#64748b; margin:0 0 10px; }
+  .grid2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; }
+  @media (max-width:900px) { .grid2 { grid-template-columns:minmax(0,1fr); } }
+  .tbl-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th { text-align:left; font-weight:600; color:#475569; background:#f8f9fb; padding:7px 8px; border-bottom:1px solid #dde3ea; white-space:nowrap; }
+  td { padding:7px 8px; border-bottom:1px solid #eef1f5; vertical-align:middle; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  td.c, th.c { text-align:center; }
+  tr.past td { color:#94a3b8; }
+  .pill { display:inline-block; font-size:10.5px; font-weight:600; border-radius:999px; padding:2px 8px; white-space:nowrap; }
+  .p-ok { background:#dcfce7; color:#15803d; } .p-warn { background:#fef3c7; color:#92400e; } .p-bad { background:#fee2e2; color:#b91c1c; }
+  .p-mute { background:#f1f5f9; color:#64748b; } .p-info { background:#e0f2fe; color:#0369a1; } .p-today { background:#1a3a5c; color:#fff; }
+  .bar { position:relative; height:8px; background:#eef1f5; border-radius:99px; overflow:hidden; min-width:60px; }
+  .bar > i { position:absolute; left:0; top:0; bottom:0; background:#1a3a5c; border-radius:99px; }
+  .bar.full > i { background:#16a34a; }
+  .pc { display:flex; align-items:center; gap:6px; }
+  .pc .t { font-size:11px; color:#475569; white-space:nowrap; font-variant-numeric:tabular-nums; min-width:44px; text-align:right; }
+  .day-group { margin-bottom:10px; }
+  .day-head { display:flex; align-items:center; gap:8px; font-weight:700; color:#1a3a5c; font-size:12.5px; margin:8px 0 4px; }
+  .sched { display:flex; align-items:flex-start; gap:8px; padding:6px 4px; border-bottom:1px dashed #eef1f5; }
+  .sched:last-child { border-bottom:0; }
+  .sched input { margin-top:2px; width:16px; height:16px; accent-color:#16a34a; cursor:pointer; flex:0 0 auto; }
+  .sched .body { flex:1; min-width:0; }
+  .sched .tt { font-weight:500; }
+  .sched.done .tt { text-decoration:line-through; color:#94a3b8; }
+  .sched .meta { font-size:11px; color:#64748b; margin-top:2px; }
+  .sched .late { color:#dc2626; font-weight:600; }
+  .seg { display:inline-flex; border:1px solid #dde3ea; border-radius:6px; overflow:hidden; }
+  .seg button { font:inherit; font-size:11px; border:0; background:#fff; padding:4px 10px; cursor:pointer; color:#475569; }
+  .seg button.sel { background:#1a3a5c; color:#fff; }
+  .muted { color:#94a3b8; }
+  .err { background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; padding:10px 12px; margin-bottom:12px; }
+  .note { font-size:11px; color:#64748b; }
+  .addv { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .addv input { font:inherit; font-size:12px; border:1px solid #dde3ea; border-radius:6px; padding:5px 8px; min-width:160px; }
+  .addv button, .btn { font:inherit; font-size:12px; border:1px solid #1a3a5c; background:#1a3a5c; color:#fff; border-radius:6px; padding:5px 10px; cursor:pointer; }
+  .xbtn { border:0; background:none; color:#94a3b8; cursor:pointer; font-size:12px; padding:0 4px; }
+  .xbtn:hover { color:#dc2626; }
+  #loginScreen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login-card { background:#fff; border-radius:14px; box-shadow:0 4px 20px rgba(0,0,0,.08); padding:28px 26px; width:min(360px, 100%); }
+  .login-card h1 { font-size:18px; color:#1a3a5c; margin:0 0 4px; }
+  .login-card p { font-size:12px; color:#64748b; margin:0 0 18px; }
+  .login-card label { display:block; font-size:11px; color:#475569; margin:10px 0 4px; font-weight:600; }
+  .login-card input { width:100%; font:inherit; font-size:13px; border:1px solid #dde3ea; border-radius:8px; padding:9px 10px; }
+  .login-card button { width:100%; margin-top:16px; padding:10px; font-size:14px; font-weight:700; }
+  .login-err { color:#dc2626; font-size:12px; margin-top:8px; min-height:16px; }
+  .loading { padding:40px; text-align:center; color:#64748b; }
+  details summary { cursor:pointer; color:#475569; font-size:12px; }
+  .links a { display:inline-block; margin:0 10px 6px 0; font-size:12px; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen" style="display:none">
+  <form class="login-card" id="loginForm">
+    <h1>📋 월마감 현황판</h1>
+    <p>관리대장과 같은 계정으로 로그인해 주세요</p>
+    <label for="lgEmail">이메일</label>
+    <input type="email" id="lgEmail" autocomplete="username" required>
+    <label for="lgPw">비밀번호</label>
+    <input type="password" id="lgPw" autocomplete="current-password" required>
+    <button type="submit" class="btn">로그인</button>
+    <div class="login-err" id="lgErr"></div>
+  </form>
+</div>
+
+<div id="app" style="display:none">
+  <div class="topbar">
+    <h1>📋 월마감 현황판</h1>
+    <select id="selMonth" aria-label="마감 월"></select>
+    <select id="selStore" aria-label="매장">
+      <option value="all">4개 매장 전체</option>
+      <option value="seocho">서초</option>
+      <option value="yeoksam">역삼</option>
+      <option value="west">웨스트</option>
+      <option value="pangyo">판교</option>
+    </select>
+    <button id="btnReload" class="ghost" type="button">↻ 새로고침</button>
+    <span class="sp"></span>
+    <span class="who" id="whoTxt"></span>
+    <button id="btnLogout" class="ghost" type="button">로그아웃</button>
+  </div>
+
+  <div class="wrap">
+    <div id="errBox"></div>
+    <p class="lead" id="lead">불러오는 중…</p>
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid2">
+      <div class="card" id="cardSchedule">
+        <h2>🗓 마감 일정 <span class="note" id="schedCount"></span></h2>
+        <p class="desc">월마감 공지 기준. 끝낸 일정은 체크해 두면 지연 표시가 사라져요(체크는 이 현황판에만 저장, 관리대장·투두이스트는 그대로).</p>
+        <div id="schedList"></div>
+      </div>
+
+      <div>
+        <div class="card" id="cardProgress">
+          <h2>📊 매장별 서류 진척도</h2>
+          <p class="desc">현지구매 입력 서류 5칸 체크율과 가계부 세금계산서 발행·품의상신·결재완료 체크율</p>
+          <div class="tbl-wrap"><table id="tblProgress"></table></div>
+        </div>
+        <div class="card" id="cardTax">
+          <h2>🧾 세금계산서 미처리 <span class="note" id="taxCount"></span></h2>
+          <p class="desc">가계부 결제유형 '세금계산서' 중 결재완료까지 안 된 건 (발행 → 품의상신 → 결재완료)</p>
+          <div class="tbl-wrap"><table id="tblTax"></table></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="cardVendors">
+      <h2>🏢 거래처별 이번 달 거래·세금계산서
+        <span class="seg" id="vendFilter">
+          <button type="button" data-v="all" class="sel">전체</button>
+          <button type="button" data-v="need">확인 필요만</button>
+        </span>
+      </h2>
+      <p class="desc">고정 거래처 = 지난 3개월 중 2개월 이상 가계부·현지구매에 나온 곳(자동) + 직접 추가한 곳. 현지구매는 품목명 앞 브랜드(예: 우성_ → 우성)로 묶어요.</p>
+      <div class="tbl-wrap"><table id="tblVendors"></table></div>
+      <form class="addv" id="addVendorForm">
+        <input type="text" id="addVendorName" placeholder="확인할 거래처 추가 (예: 이든씨앤디)" maxlength="40">
+        <button type="submit">추가</button>
+        <span class="note" id="addVendorMsg"></span>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>🔗 관리대장 바로가기</h2>
+      <div class="links">
+        <a href="../seocho/">서초 관리대장</a>
+        <a href="../yeoksam/">역삼 관리대장</a>
+        <a href="../west/">웨스트 관리대장</a>
+        <a href="../pangyo/">판교 관리대장</a>
+      </div>
+      <details>
+        <summary>이 현황판이 읽는 자료</summary>
+        <p class="note">관리대장 데이터(4개 매장 현지구매·가계부)를 읽기만 하고 고치지 않아요. 이 현황판이 저장하는 것은 마감 일정 체크와 직접 추가한 거래처 목록뿐이에요. 투두이스트 할 일은 이 페이지에서 읽을 수 없어 넣지 않았어요.</p>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div id="boot" class="loading">불러오는 중…</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, get, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA3YyGQ12bpVJyLY0MXURdqQPLtvqFEN8M",
+  authDomain: "krafton-cafe-local-purchase.firebaseapp.com",
+  databaseURL: "https://krafton-cafe-local-purchase-default-rtdb.firebaseio.com",
+  projectId: "krafton-cafe-local-purchase",
+  storageBucket: "krafton-cafe-local-purchase.firebasestorage.app",
+  messagingSenderId: "967418964499",
+  appId: "1:967418964499:web:c16a60c43bf0f449956de6"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const auth = getAuth(app);
+
+// ══ 설정 ══════════════════════════════════════════════════════════════════
+const STORES = [
+  { id:'seocho',  name:'서초',   p:'' },
+  { id:'yeoksam', name:'역삼',   p:'stores/yeoksam/' },
+  { id:'west',    name:'웨스트', p:'stores/west/' },
+  { id:'pangyo',  name:'판교',   p:'stores/pangyo/' },
+];
+const CK = [['d1','거래내역서'],['d2','세금계산서'],['d3','품의작성'],['d4','결재완료'],['d5','출고처리']];
+// 이 현황판 전용 저장 위치 (관리대장 데이터와 별도)
+const BOARD = 'closeBoard/';
+// 늘 확인할 거래처 (직접 추가한 목록과 합쳐짐)
+const DEFAULT_WATCH = ['이든씨앤디', '더정진', '더건강한'];
+
+// 월마감 공지 일정 — 달마다 공지를 받으면 여기에 추가
+// date: 마감일, time: 시각(선택), who: 담당, to: 제출처, note: 메모
+const SCHEDULES = {
+  '2026-12': [
+    { id:'s01', date:'2026-12-18', title:'1월 스케줄 초안', to:'김관경님' },
+    { id:'s02', date:'2026-12-21', title:'현지구매 사전품의 + 추가예산신청' },
+    { id:'s03', date:'2026-12-22', title:'연차 등 근태 사전 반영', note:'22일 이전 반영 · 일근태등록 오류, 연차/공가 확인' },
+    { id:'s04', date:'2026-12-23', title:'현지구매 마지막 발주' },
+    { id:'s05', date:'2026-12-24', title:'세금계산서 발행', note:'12/23~24 · 엠케이펍 주류·비주류 체크, 거래명세서 스캔, 총액 확인' },
+    { id:'s06', date:'2026-12-24', title:'1차 휴게실운영상세내역 (맥주, 라운지 웰니스 입고)', who:'강민주님' },
+    { id:'s07', date:'2026-12-28', title:'수영유통 라운지 입고마감' },
+    { id:'s08', date:'2026-12-28', title:'모든 경비마감' },
+    { id:'s09', date:'2026-12-28', time:'퇴근 전', title:'라운지마감시트 수정본', who:'강민주님', note:'28~31일 라운지 신제품 발주 지양' },
+    { id:'s10', date:'2026-12-29', title:'아이프레시 라운지 입고마감' },
+    { id:'s11', date:'2026-12-29', title:'12월 스케줄 확정본', to:'김관경님' },
+    { id:'s12', date:'2026-12-30', title:'아이프레시 카페 입고마감', note:'신선은 급하면 31일' },
+    { id:'s13', date:'2026-12-30', title:'점장마감자료 (가계부, 휴게실운영상세내역)' },
+    { id:'s14', date:'2026-12-30', time:'퇴근 전', title:'라운지마감시트 최종본 (전월비 분석 + 담당자 견해)', to:'팀장님·김관경님' },
+    { id:'s15', date:'2026-12-31', time:'14:00', title:'입고내역', note:'하늘보리 재고이전 78.1개 수기 입력 + \'재고이전건\' 표기' },
+    { id:'s16', date:'2026-12-31', time:'20:00', title:'점포별 법인카드 + 쿠폰사용내역', to:'팀장님·김관경님', note:'I-fresh 전산 금액과 시트 일치 확인' },
+    { id:'s17', date:'2026-12-31', title:'근태 말일 마감' },
+    { id:'s18', date:'2026-12-31', title:'모든 자재 입고 불가 (이날부터)' },
+    { id:'s19', date:'2027-01-04', time:'08:00', title:'카페&라운지 이용 분석자료', to:'팀장님·김관경님' },
+  ],
+};
+
+// ══ 공통 ══════════════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+const DOW = ['일','월','화','수','목','금','토'];
+function kstToday() {
+  const s = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit' }).format(new Date());
+  return s; // YYYY-MM-DD
+}
+const dnum = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d) / 86400000; };
+const diffDays = (a, b) => dnum(a) - dnum(b);          // a - b (일)
+const fmtMD = s => { const [y,m,d] = s.split('-').map(Number); const w = new Date(Date.UTC(y,m-1,d)).getUTCDay(); return `${m}/${d}(${DOW[w]})`; };
+const dLabel = n => n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`;
+const ymKey = (y, m0) => `${y}-${String(m0+1).padStart(2,'0')}`;
+const lastDay = (y, m0) => `${ymKey(y, m0)}-${String(new Date(Date.UTC(y, m0+1, 0)).getUTCDate()).padStart(2,'0')}`;
+const prevYM = (y, m0, k) => { const t = y*12 + m0 - k; return [Math.floor(t/12), t % 12]; };
+const pct = (a, b) => b ? Math.round(a * 100 / b) : null;
+const normV = s => String(s || '').replace(/\(주\)|㈜|주식회사|유한책임회사|유한회사|\(유\)|\s|[().,·_-]/g, '').toLowerCase();
+const brandOf = item => { const s = String(item || ''); const i = s.indexOf('_'); return i > 0 ? s.slice(0, i).trim() : ''; };
+const rowsOf = v => !v || typeof v !== 'object' ? [] : (Array.isArray(v) ? v : Object.values(v)).filter(r => r && typeof r === 'object');
+
+// ══ 상태 ══════════════════════════════════════════════════════════════════
+let TODAY = kstToday();
+let SEL = null;           // { y, m0 }
+let STORE = 'all';
+let VFILTER = 'all';
+let DATA = null;          // { cur:{sid:{purchase,ledger}}, prev:[...] }
+let DONE = {};            // 일정 체크
+let WATCH = {};           // 직접 추가 거래처 { key: name }
+
+function defaultMonth() {
+  const [y, m, d] = TODAY.split('-').map(Number);
+  // 월초 1주일은 지난달 마감이 이어지므로 지난달을 기본으로
+  if (d <= 7) { const [py, pm] = prevYM(y, m-1, 1); return { y:py, m0:pm }; }
+  return { y, m0:m-1 };
+}
+
+function fillMonthSelect() {
+  const sel = $('selMonth');
+  const [ty, tm] = TODAY.split('-').map(Number);
+  const opts = [];
+  for (let k = -1; k <= 11; k++) {          // 다음 달 ~ 11개월 전
+    const [y, m0] = prevYM(ty, tm-1, k);
+    if (y < 2026) continue;
+    opts.push(`<option value="${y}-${m0}">${y}년 ${m0+1}월 마감</option>`);
+  }
+  sel.innerHTML = opts.join('');
+  sel.value = `${SEL.y}-${SEL.m0}`;
+}
+
+// ══ 데이터 읽기 ═══════════════════════════════════════════════════════════
+async function readMonth(store, y, m0) {
+  const [p, l] = await Promise.all([
+    get(ref(db, `${store.p}purchase/${y}/${m0}`)),
+    get(ref(db, `${store.p}ledger/${y}/${m0}`)),
+  ]);
+  return {
+    purchase: rowsOf(p.val()).filter(r => r.item),
+    ledger: rowsOf(l.val()).filter(r => r.id),
+  };
+}
+
+async function loadAll() {
+  $('errBox').innerHTML = '';
+  $('lead').textContent = '불러오는 중…';
+  const { y, m0 } = SEL;
+  const prevs = [1, 2, 3].map(k => prevYM(y, m0, k));
+  try {
+    const cur = {}, prev = [];
+    const tasks = [];
+    STORES.forEach(s => {
+      tasks.push(readMonth(s, y, m0).then(d => { cur[s.id] = d; }));
+      prevs.forEach(([py, pm], i) => tasks.push(readMonth(s, py, pm).then(d => { (prev[i] ||= {})[s.id] = d; })));
+    });
+    const mk = ymKey(y, m0);
+    tasks.push(get(ref(db, `${BOARD}done/${mk}`)).then(sn => { DONE = sn.val() || {}; }).catch(() => { DONE = {}; }));
+    tasks.push(get(ref(db, `${BOARD}watchVendors`)).then(sn => { WATCH = sn.val() || {}; }).catch(() => { WATCH = {}; }));
+    await Promise.all(tasks);
+    DATA = { cur, prev };
+    render();
+  } catch (e) {
+    console.error(e);
+    $('errBox').innerHTML = `<div class="err">관리대장 자료를 읽지 못했어요: ${esc(e.message || e)}. 새로고침을 눌러 다시 시도해 주세요.</div>`;
+    $('lead').textContent = '';
+  }
+}
+
+// ══ 계산 ══════════════════════════════════════════════════════════════════
+const storesSel = () => STORE === 'all' ? STORES : STORES.filter(s => s.id === STORE);
+
+function progressOf(d) {
+  const P = d.purchase, L = d.ledger;
+  const out = { pN:P.length, ck:{}, sanpum:P.filter(r => r.sanpum).length, lN:L.length };
+  CK.forEach(([k]) => { out.ck[k] = P.filter(r => r[k]).length; });
+  const tax = L.filter(r => r.paytype === '세금계산서');
+  out.taxN = tax.length;
+  out.taxIssued = tax.filter(r => r.taxIssued).length;
+  out.submitted = L.filter(r => r.submitted).length;
+  out.approved = L.filter(r => r.approved).length;
+  const done = CK.reduce((a, [k]) => a + out.ck[k], 0) + out.taxIssued + out.submitted + out.approved;
+  const total = out.pN * CK.length + out.taxN + out.lN * 2;
+  out.overall = pct(done, total);
+  out.done = done; out.total = total;
+  return out;
+}
+
+function taxPending() {
+  const list = [];
+  storesSel().forEach(s => {
+    (DATA.cur[s.id]?.ledger || []).forEach(r => {
+      if (r.paytype !== '세금계산서' || r.approved) return;
+      const miss = [];
+      if (!r.taxIssued) miss.push('발행'); if (!r.submitted) miss.push('상신'); miss.push('결재');
+      list.push({ store:s.name, date:r.date || '', vendor:r.vendor || '(거래처 없음)', desc:r.desc || r.account || '', total:Number(r.total) || 0, miss, stage: !r.taxIssued ? 0 : !r.submitted ? 1 : 2 });
+    });
+  });
+  list.sort((a, b) => a.stage - b.stage || String(a.date).localeCompare(String(b.date)));
+  return list;
+}
+
+// 거래처 키: 가계부 거래처명 / 현지구매 브랜드
+function vendorEntries(monthData, stores) {
+  const map = new Map();   // norm → { name, ledger:[], purchase:[] , stores:Set }
+  const add = (name, kind, r, sid) => {
+    const n = normV(name); if (!n) return;
+    if (!map.has(n)) map.set(n, { name, ledger:[], purchase:[], stores:new Set() });
+    const e = map.get(n); e[kind].push(r); e.stores.add(sid);
+  };
+  stores.forEach(s => {
+    const d = monthData[s.id]; if (!d) return;
+    d.ledger.forEach(r => add(r.vendor || r.autoBrand || '', 'ledger', r, s.id));
+    d.purchase.forEach(r => add(brandOf(r.item), 'purchase', r, s.id));
+  });
+  // 현지구매 브랜드(우성)와 가계부 거래처(우성식품)처럼 한쪽이 다른 쪽을 품으면 합침
+  const keys = [...map.keys()].sort((a, b) => b.length - a.length);
+  for (const short of [...keys].reverse()) {
+    const es = map.get(short); if (!es) continue;
+    if (es.ledger.length) continue;            // 브랜드만 있는 항목을 가계부 거래처 쪽으로
+    const host = keys.find(k => k !== short && map.has(k) && map.get(k).ledger.length && short.length >= 2 && k.includes(short));
+    if (host) { const eh = map.get(host); eh.purchase.push(...es.purchase); es.stores.forEach(x => eh.stores.add(x)); map.delete(short); }
+  }
+  return map;
+}
+
+function findIn(map, norm) {
+  if (map.has(norm)) return map.get(norm);
+  for (const [k, v] of map) if (norm.length >= 2 && (k.includes(norm) || norm.includes(k))) return v;
+  return null;
+}
+
+function vendorRows() {
+  const stores = storesSel();
+  const curMap = vendorEntries(DATA.cur, stores);
+  const prevMaps = DATA.prev.map(p => vendorEntries(p, stores));
+  // 고정 거래처 후보: 지난 3개월 중 2개월 이상
+  const seen = new Map();
+  prevMaps.forEach(pm => pm.forEach((v, k) => {
+    if (!seen.has(k)) seen.set(k, { name:v.name, months:0 });
+    seen.get(k).months++;
+  }));
+  const rows = new Map();
+  seen.forEach((v, k) => { if (v.months >= 2) rows.set(k, { name:v.name, why:`최근 3개월 중 ${v.months}개월`, fixed:true }); });
+  const watchNames = [...DEFAULT_WATCH, ...Object.values(WATCH).map(w => w && w.name).filter(Boolean)];
+  const watchKeys = new Map(Object.entries(WATCH).map(([k, w]) => [normV(w && w.name), k]));
+  watchNames.forEach(nm => {
+    const k = normV(nm); if (!k) return;
+    const hit = [...rows.keys()].find(x => x === k || x.includes(k) || k.includes(x));
+    if (hit) rows.get(hit).watch = watchKeys.get(k) || 'default';
+    else rows.set(k, { name:nm, why:'직접 확인 목록', watch: watchKeys.get(k) || 'default' });
+  });
+  // 이번 달에만 새로 나온 거래처도 보여 줌(세금계산서 확인용)
+  curMap.forEach((v, k) => {
+    const hit = [...rows.keys()].find(x => x === k || (x.length >= 2 && (x.includes(k) || k.includes(x))));
+    if (!hit) rows.set(k, { name:v.name, why:'이번 달 신규', fresh:true });
+  });
+
+  const out = [];
+  rows.forEach((meta, k) => {
+    const e = findIn(curMap, k);
+    const L = e ? e.ledger : [], P = e ? e.purchase : [];
+    const taxL = L.filter(r => r.paytype === '세금계산서');
+    const cardL = L.filter(r => r.paytype === '법인카드');
+    const amount = L.reduce((a, r) => a + (Number(r.total) || 0), 0) || P.reduce((a, r) => a + (Number(r.amount) || 0) * 1.1, 0);
+    const pTax = P.filter(r => r.d2).length;
+    let status, tone;
+    if (!L.length && !P.length) { status = '이번 달 거래 없음'; tone = meta.fixed ? 'warn' : 'mute'; }
+    else if (taxL.length) {
+      const iss = taxL.filter(r => r.taxIssued).length, sub = taxL.filter(r => r.submitted).length, apr = taxL.filter(r => r.approved).length;
+      if (apr === taxL.length) { status = '처리 완료'; tone = 'ok'; }
+      else if (iss < taxL.length) { status = `발행 대기 ${taxL.length - iss}건`; tone = 'bad'; }
+      else if (sub < taxL.length) { status = `상신 대기 ${taxL.length - sub}건`; tone = 'warn'; }
+      else { status = `결재 대기 ${taxL.length - apr}건`; tone = 'info'; }
+    } else if (cardL.length && !P.length) { status = '법인카드 (세금계산서 없음)'; tone = 'mute'; }
+    else if (P.length && !L.length) {
+      status = pTax === P.length ? '현지구매 세금계산서 ✓' : `가계부 미등록 · 세금계산서 ${pTax}/${P.length}`;
+      tone = pTax === P.length ? 'info' : 'warn';
+    } else { status = '확인 필요'; tone = 'warn'; }
+    const storeNames = e ? STORES.filter(s => e.stores.has(s.id)).map(s => s.name).join('·') : '';
+    out.push({ key:k, ...meta, nL:L.length, nP:P.length, amount, status, tone, storeNames,
+      iss: taxL.filter(r => r.taxIssued).length, sub: taxL.filter(r => r.submitted).length, apr: taxL.filter(r => r.approved).length, nT: taxL.length });
+  });
+  const order = { bad:0, warn:1, info:2, ok:3, mute:4 };
+  out.sort((a, b) => order[a.tone] - order[b.tone] || (b.watch ? 1 : 0) - (a.watch ? 1 : 0) || a.name.localeCompare(b.name, 'ko'));
+  return out;
+}
+
+// ══ 그리기 ════════════════════════════════════════════════════════════════
+function render() {
+  TODAY = kstToday();
+  const { y, m0 } = SEL;
+  const mk = ymKey(y, m0);
+  const end = lastDay(y, m0);
+  const dEnd = diffDays(end, TODAY);
+
+  // 일정
+  const sched = (SCHEDULES[mk] || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const isDone = it => !!DONE[it.id];
+  const late = sched.filter(it => !isDone(it) && diffDays(it.date, TODAY) < 0);
+  const todayIt = sched.filter(it => !isDone(it) && it.date === TODAY);
+  const doneN = sched.filter(isDone).length;
+  renderSchedule(sched);
+
+  // 진척도
+  const prog = storesSel().map(s => ({ s, p: progressOf(DATA.cur[s.id] || { purchase:[], ledger:[] }) }));
+  const tot = prog.reduce((a, { p }) => ({ done:a.done + p.done, total:a.total + p.total }), { done:0, total:0 });
+  const overall = pct(tot.done, tot.total);
+  renderProgress(prog);
+
+  const tax = taxPending();
+  renderTax(tax);
+
+  const vend = vendorRows();
+  renderVendors(vend);
+  const vendNeed = vend.filter(v => v.tone === 'bad' || v.tone === 'warn').length;
+
+  // 타일
+  const tile = (lbl, val, sub, cls = '') => `<div class="tile ${cls}"><div class="lbl">${esc(lbl)}</div><div class="val">${esc(val)}</div><div class="sub">${esc(sub)}</div></div>`;
+  $('tiles').innerHTML = [
+    tile(`${m0+1}월 말일까지`, dEnd >= 0 ? dLabel(dEnd) : '마감 지남', fmtMD(end), dEnd <= 3 && dEnd >= 0 ? 'warn' : ''),
+    tile('오늘 마감 일정', `${todayIt.length}건`, fmtMD(TODAY), todayIt.length ? 'warn' : ''),
+    tile('지난 일정 미체크', `${late.length}건`, `전체 ${sched.length}건 중 ${doneN}건 체크`, late.length ? 'bad' : 'ok'),
+    tile('서류 진척도', overall == null ? '—' : `${overall}%`, `${tot.done.toLocaleString()} / ${tot.total.toLocaleString()} 칸`, overall === 100 ? 'ok' : ''),
+    tile('세금계산서 미처리', `${tax.length}건`, `발행 전 ${tax.filter(t => t.stage === 0).length}건`, tax.length ? 'bad' : 'ok'),
+    tile('거래처 확인 필요', `${vendNeed}곳`, `목록 ${vend.length}곳`, vendNeed ? 'warn' : 'ok'),
+  ].join('');
+
+  // 한 줄 요약
+  const parts = [];
+  parts.push(`${fmtMD(TODAY)} 기준 ${m0+1}월 마감 ${dEnd >= 0 ? dLabel(dEnd) : '기간 지남'}`);
+  if (sched.length) parts.push(late.length ? `지난 일정 중 체크 안 된 것 ${late.length}건` : '지난 일정은 모두 체크됨');
+  parts.push(tax.length ? `세금계산서 미처리 ${tax.length}건` : '세금계산서 미처리 없음');
+  if (overall != null) parts.push(`서류 진척도 ${overall}%`);
+  $('lead').textContent = parts.join(' · ');
+}
+
+function renderSchedule(sched) {
+  const box = $('schedList');
+  if (!sched.length) { box.innerHTML = '<p class="muted">이 달 월마감 공지 일정이 아직 없어요. 공지를 받으면 일정에 추가할 수 있어요.</p>'; $('schedCount').textContent = ''; return; }
+  const by = new Map();
+  sched.forEach(it => { if (!by.has(it.date)) by.set(it.date, []); by.get(it.date).push(it); });
+  const html = [];
+  by.forEach((items, date) => {
+    const n = diffDays(date, TODAY);
+    const pill = n === 0 ? '<span class="pill p-today">오늘</span>' : n < 0 ? `<span class="pill p-mute">${dLabel(n)}</span>` : `<span class="pill ${n <= 2 ? 'p-warn' : 'p-info'}">${dLabel(n)}</span>`;
+    html.push(`<div class="day-group"><div class="day-head">${esc(fmtMD(date))} ${pill}</div>`);
+    items.forEach(it => {
+      const done = !!DONE[it.id];
+      const isLate = !done && n < 0;
+      const meta = [it.time, it.who && `담당 ${it.who}`, it.to && `→ ${it.to}`, it.note].filter(Boolean).map(esc).join(' · ');
+      html.push(`<label class="sched ${done ? 'done' : ''}"><input type="checkbox" data-id="${esc(it.id)}" ${done ? 'checked' : ''}><span class="body"><span class="tt">${esc(it.title)}</span>${isLate ? ' <span class="late">지연</span>' : ''}${meta ? `<div class="meta">${meta}</div>` : ''}${done && DONE[it.id].at ? `<div class="meta">✓ ${esc(String(DONE[it.id].at).slice(5, 16).replace('T', ' '))} 체크</div>` : ''}</span></label>`);
+    });
+    html.push('</div>');
+  });
+  box.innerHTML = html.join('');
+  $('schedCount').textContent = `${sched.filter(it => DONE[it.id]).length}/${sched.length} 체크`;
+}
+
+const bar = (a, b) => {
+  if (!b) return '<span class="muted">—</span>';
+  const p = pct(a, b);
+  return `<div class="pc"><div class="bar ${p === 100 ? 'full' : ''}" style="flex:1"><i style="width:${p}%"></i></div><span class="t">${a}/${b}</span></div>`;
+};
+
+function renderProgress(prog) {
+  const head = `<thead><tr><th>매장</th><th class="num">현지구매</th>${CK.map(([, l]) => `<th>${l}</th>`).join('')}<th class="c">사전품의 필요</th><th class="num">가계부</th><th>세금계산서 발행</th><th>품의상신</th><th>결재완료</th><th class="num">전체</th></tr></thead>`;
+  const body = prog.map(({ s, p }) => `<tr><td><b>${esc(s.name)}</b></td><td class="num">${p.pN}</td>${CK.map(([k]) => `<td>${bar(p.ck[k], p.pN)}</td>`).join('')}<td class="c">${p.sanpum ? `<span class="pill p-warn">${p.sanpum}</span>` : '<span class="muted">0</span>'}</td><td class="num">${p.lN}</td><td>${bar(p.taxIssued, p.taxN)}</td><td>${bar(p.submitted, p.lN)}</td><td>${bar(p.approved, p.lN)}</td><td class="num"><b>${p.overall == null ? '—' : p.overall + '%'}</b></td></tr>`).join('');
+  $('tblProgress').innerHTML = head + `<tbody>${body}</tbody>`;
+}
+
+function renderTax(list) {
+  $('taxCount').textContent = list.length ? `${list.length}건` : '';
+  if (!list.length) { $('tblTax').innerHTML = '<tbody><tr><td class="muted">미처리 세금계산서가 없어요.</td></tr></tbody>'; return; }
+  const stageTxt = ['발행 전', '상신 전', '결재 대기'], stageCls = ['p-bad', 'p-warn', 'p-info'];
+  const multi = STORE === 'all';
+  $('tblTax').innerHTML = `<thead><tr>${multi ? '<th>매장</th>' : ''}<th>날짜</th><th>거래처</th><th>내용</th><th class="num">금액</th><th>단계</th></tr></thead><tbody>` +
+    list.map(t => `<tr>${multi ? `<td>${esc(t.store)}</td>` : ''}<td>${esc(String(t.date).slice(5))}</td><td>${esc(t.vendor)}</td><td>${esc(t.desc)}</td><td class="num">${won(t.total)}</td><td><span class="pill ${stageCls[t.stage]}">${stageTxt[t.stage]}</span></td></tr>`).join('') + '</tbody>';
+}
+
+function renderVendors(rows) {
+  const list = VFILTER === 'need' ? rows.filter(v => v.tone === 'bad' || v.tone === 'warn') : rows;
+  if (!list.length) { $('tblVendors').innerHTML = '<tbody><tr><td class="muted">확인이 필요한 거래처가 없어요.</td></tr></tbody>'; return; }
+  $('tblVendors').innerHTML = `<thead><tr><th>거래처</th><th>구분</th><th>매장</th><th class="num">가계부</th><th class="num">현지구매</th><th class="num">금액(부가세 포함)</th><th class="c">발행·상신·결재</th><th>상태</th><th></th></tr></thead><tbody>` +
+    list.map(v => `<tr><td><b>${esc(v.name)}</b></td><td class="note">${esc(v.why)}</td><td>${esc(v.storeNames || '—')}</td><td class="num">${v.nL || '<span class="muted">0</span>'}</td><td class="num">${v.nP || '<span class="muted">0</span>'}</td><td class="num">${v.amount ? won(v.amount) : '<span class="muted">—</span>'}</td><td class="c">${v.nT ? `${v.iss}·${v.sub}·${v.apr} / ${v.nT}` : '<span class="muted">—</span>'}</td><td><span class="pill p-${v.tone}">${esc(v.status)}</span></td><td>${v.watch && v.watch !== 'default' ? `<button class="xbtn" type="button" data-unwatch="${esc(v.watch)}" title="확인 목록에서 빼기">✕</button>` : ''}</td></tr>`).join('') + '</tbody>';
+}
+
+// ══ 이벤트 ════════════════════════════════════════════════════════════════
+$('schedList').addEventListener('change', async e => {
+  const cb = e.target.closest('input[type=checkbox][data-id]'); if (!cb) return;
+  const id = cb.dataset.id, mk = ymKey(SEL.y, SEL.m0);
+  const path = ref(db, `${BOARD}done/${mk}/${id}`);
+  try {
+    if (cb.checked) { const v = { at: new Date().toISOString(), by: auth.currentUser?.email || '' }; await set(path, v); DONE[id] = v; }
+    else { await remove(path); delete DONE[id]; }
+    render();
+  } catch (err) {
+    cb.checked = !cb.checked;
+    $('errBox').innerHTML = `<div class="err">체크를 저장하지 못했어요: ${esc(err.message || err)}</div>`;
+  }
+});
+$('tblVendors').addEventListener('click', async e => {
+  const b = e.target.closest('[data-unwatch]'); if (!b) return;
+  try { await remove(ref(db, `${BOARD}watchVendors/${b.dataset.unwatch}`)); delete WATCH[b.dataset.unwatch]; render(); }
+  catch (err) { $('addVendorMsg').textContent = '빼지 못했어요: ' + (err.message || err); }
+});
+$('addVendorForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nm = $('addVendorName').value.trim(); if (!nm) return;
+  const key = 'v' + Date.now().toString(36);
+  try { await set(ref(db, `${BOARD}watchVendors/${key}`), { name: nm, at: new Date().toISOString() }); WATCH[key] = { name: nm }; $('addVendorName').value = ''; $('addVendorMsg').textContent = `'${nm}' 추가됨`; render(); }
+  catch (err) { $('addVendorMsg').textContent = '저장하지 못했어요: ' + (err.message || err); }
+});
+$('vendFilter').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  VFILTER = b.dataset.v;
+  $('vendFilter').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b));
+  if (DATA) render();
+});
+$('selMonth').addEventListener('change', e => { const [y, m0] = e.target.value.split('-').map(Number); SEL = { y, m0 }; loadAll(); });
+$('selStore').addEventListener('change', e => { STORE = e.target.value; if (DATA) render(); });
+$('btnReload').addEventListener('click', loadAll);
+$('btnLogout').addEventListener('click', () => signOut(auth));
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('lgErr').textContent = '';
+  try { await signInWithEmailAndPassword(auth, $('lgEmail').value.trim(), $('lgPw').value); }
+  catch (err) { $('lgErr').textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; }
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && kstToday() !== TODAY) render(); });
+
+onAuthStateChanged(auth, user => {
+  $('boot').style.display = 'none';
+  if (!user) { $('app').style.display = 'none'; $('loginScreen').style.display = ''; return; }
+  $('loginScreen').style.display = 'none'; $('app').style.display = '';
+  $('whoTxt').textContent = user.email || '';
+  if (!SEL) { SEL = defaultMonth(); fillMonthSelect(); }
+  loadAll();
+});
+</script>
+</body>
+</html>
