@@ -1531,23 +1531,8 @@ tr.sort-active { background:#fffbeb !important; }
 .doc-seg button.sel[data-v="off"]{background:#dc2626}
 .doc-flt-foot{border-top:1px solid #eef0f3;margin-top:6px;padding-top:6px;text-align:right}
 .doc-flt-foot button{border:0;background:none;color:#1a3a5c;font-size:11px;cursor:pointer;font-weight:700}
-.bulk-ck{position:relative;display:inline-block}
-.bulk-ck-btn{border:1px solid #dde3ea;border-radius:6px;background:#fff;color:#1a3a5c;font-size:12px;font-weight:600;
-  padding:5px 10px;cursor:pointer;font-family:'Noto Sans KR',sans-serif}
-.bulk-ck-btn:hover,.bulk-ck.open .bulk-ck-btn{border-color:#1a3a5c;background:#eff6ff}
-.bulk-ck-pop{display:none;position:absolute;top:calc(100% + 4px);right:0;z-index:70;width:240px;background:#fff;
-  border:1px solid #dde3ea;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.14);padding:10px 12px;text-align:left}
-.bulk-ck.open .bulk-ck-pop{display:block}
-.bulk-ck-title{font-size:12px;font-weight:700;color:#1a3a5c;margin-bottom:2px}
-.bulk-ck-sub{font-size:11px;color:#888;margin-bottom:6px;line-height:1.4}
-.bulk-ck-opt{display:flex;align-items:center;gap:7px;padding:4px 0;font-size:12px;color:#333;cursor:pointer}
-.bulk-ck-opt input{width:14px;height:14px;margin:0;accent-color:#1a3a5c;cursor:pointer}
-.bulk-ck-opt.all{border-bottom:1px solid #eef0f3;padding-bottom:6px;margin-bottom:2px;font-weight:700;color:#1a3a5c}
-.bulk-ck-act{display:flex;gap:6px;margin-top:8px}
-.bulk-ck-act button{flex:1;border-radius:5px;font-size:12px;padding:5px 0;cursor:pointer;font-family:'Noto Sans KR',sans-serif}
-.bulk-ck-act .go{background:#1a3a5c;color:#fff;border:1px solid #1a3a5c;font-weight:700}
-.bulk-ck-act .undo{background:#fff;color:#666;border:1px solid #dde3ea}
-.bulk-ck-act .undo:hover{color:#dc2626;border-color:#fecaca;background:#fee2e2}
+.purchase-card thead th .col-ck{display:block;margin:3px auto 0;width:14px;height:14px;cursor:pointer;accent-color:#16a34a}
+.purchase-card thead th .col-ck:disabled{cursor:default;opacity:.4}
 /* 부가세포함 토글 */
 .purchase-card .vat-col{display:none}
 .purchase-card.show-vat .vat-col{display:table-cell}
@@ -1744,20 +1729,6 @@ tr.sort-active { background:#fffbeb !important; }
           <div class="tbl-header-right">
             <span class="tbl-cnt" id="rowCnt">0건</span>
             <button class="vat-toggle-btn" id="vatToggleBtn" onclick="toggleVatCols()" title="공급단가·총 입고금액 옆에 부가세포함 금액(×1.1)을 보이거나 숨깁니다"><span class="vt-sw"></span>부가세포함</button>
-            <div class="bulk-ck" id="bulkCk">
-              <button type="button" class="bulk-ck-btn" onclick="toggleBulkCk(event)" title="지금 필터로 보이는 줄들의 서류 칸을 한 번에 체크합니다">☑ 일괄 체크</button>
-              <div class="bulk-ck-pop">
-              <div class="bulk-ck-title">보이는 <span id="bulkCkCnt">0</span>줄 한 번에 체크</div>
-              <div class="bulk-ck-sub" id="bulkCkSub">품목·분류·구분·서류 필터로 걸러진 줄에만 적용돼요.</div>
-              <label class="bulk-ck-opt all"><input type="checkbox" id="bulkCkAll" checked onchange="bulkCkAllToggle()">5칸 모두</label>
-              <label class="bulk-ck-opt"><input type="checkbox" value="d1" checked onchange="bulkCkSync()">거래내역서</label>
-              <label class="bulk-ck-opt"><input type="checkbox" value="d2" checked onchange="bulkCkSync()">세금계산서</label>
-              <label class="bulk-ck-opt"><input type="checkbox" value="d3" checked onchange="bulkCkSync()">품의작성</label>
-              <label class="bulk-ck-opt"><input type="checkbox" value="d4" checked onchange="bulkCkSync()">결재완료</label>
-              <label class="bulk-ck-opt"><input type="checkbox" value="d5" checked onchange="bulkCkSync()">출고처리</label>
-              <div class="bulk-ck-act"><button type="button" class="go" onclick="bulkSetDocs(true)">✓ 체크</button><button type="button" class="undo" onclick="bulkSetDocs(false)">체크 해제</button></div>
-              </div>
-            </div>
             <button class="sort-mode-btn" id="purchaseSortModeBtn" onclick="togglePurchaseSortMode()">⇅ 순서 변경</button>
             <button class="btn btn-excel btn-sm" onclick="exportXLSX()">📊 Excel</button>
           </div>
@@ -1843,11 +1814,11 @@ tr.sort-active { background:#fffbeb !important; }
                 <th style="width:104px" class="right vat-col" title="총 입고금액 × 1.1">총 입고금액<br>(VAT포함)</th>
                 <th style="width:26px" class="center hidden-col">지점</th>
                 <th style="width:56px" class="hidden-col">구분1</th>
-                <th style="width:26px" class="sortable center" data-sortkey="d1" onclick="openColSortMenu(event,'d1')" title="클릭하여 정렬">거래<br>내역서<span class="sort-ind" data-ind="d1"></span></th>
-                <th style="width:26px" class="sortable center" data-sortkey="d2" onclick="openColSortMenu(event,'d2')" title="클릭하여 정렬">세금<br>계산서<span class="sort-ind" data-ind="d2"></span></th>
-                <th style="width:26px" class="sortable center" data-sortkey="d3" onclick="openColSortMenu(event,'d3')" title="클릭하여 정렬">품의<br>작성<span class="sort-ind" data-ind="d3"></span></th>
-                <th style="width:26px" class="sortable center" data-sortkey="d4" onclick="openColSortMenu(event,'d4')" title="클릭하여 정렬">결재<br>완료<span class="sort-ind" data-ind="d4"></span></th>
-                <th style="width:26px" class="sortable center" data-sortkey="d5" onclick="openColSortMenu(event,'d5')" title="클릭하여 정렬">출고<br>처리<span class="sort-ind" data-ind="d5"></span></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d1" onclick="openColSortMenu(event,'d1')" title="클릭하여 정렬">거래<br>내역서<span class="sort-ind" data-ind="d1"></span><input type="checkbox" class="col-ck" data-ck="d1" onclick="colCkClick(event,'d1')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d2" onclick="openColSortMenu(event,'d2')" title="클릭하여 정렬">세금<br>계산서<span class="sort-ind" data-ind="d2"></span><input type="checkbox" class="col-ck" data-ck="d2" onclick="colCkClick(event,'d2')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d3" onclick="openColSortMenu(event,'d3')" title="클릭하여 정렬">품의<br>작성<span class="sort-ind" data-ind="d3"></span><input type="checkbox" class="col-ck" data-ck="d3" onclick="colCkClick(event,'d3')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d4" onclick="openColSortMenu(event,'d4')" title="클릭하여 정렬">결재<br>완료<span class="sort-ind" data-ind="d4"></span><input type="checkbox" class="col-ck" data-ck="d4" onclick="colCkClick(event,'d4')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:26px" class="sortable center" data-sortkey="d5" onclick="openColSortMenu(event,'d5')" title="클릭하여 정렬">출고<br>처리<span class="sort-ind" data-ind="d5"></span><input type="checkbox" class="col-ck" data-ck="d5" onclick="colCkClick(event,'d5')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
                 <th style="width:50px" class="sortable" data-sortkey="sanpum" onclick="openColSortMenu(event,'sanpum')" title="클릭하여 정렬">사전품의<span class="sort-ind" data-ind="sanpum"></span></th>
                 <th style="width:36px">삭제</th>
               </tr>
@@ -4147,47 +4118,35 @@ function docFltReset(){
   docFltRefresh();
 }
 function docFltClear(){docFltReset();applyFilter();}
-// ── 일괄 체크 (보이는 줄의 거래내역서~출고처리) ──
-function bulkCkBoxes(){return [...document.querySelectorAll('#bulkCk .bulk-ck-opt:not(.all) input')];}
-function bulkCkSync(){
-  const bs=bulkCkBoxes(),all=document.getElementById('bulkCkAll');
-  if(all)all.checked=bs.every(b=>b.checked);
+// ── 서류 열 머리 체크박스: 지금 보이는 줄 모두 체크 / 모두 해제 ──
+function updateHeadChecks(){
+  let data=[];try{data=getFilteredData();}catch(e){}
+  document.querySelectorAll('#purchaseCard thead .col-ck').forEach(cb=>{
+    const k=cb.dataset.ck,n=data.filter(r=>r[k]).length;
+    cb.disabled=!data.length;
+    cb.checked=!!data.length&&n===data.length;
+    cb.indeterminate=n>0&&n<data.length;
+    const lbl=DOC_FLT_LABELS[k];
+    cb.title=!data.length?'보이는 줄이 없습니다'
+      :(n===data.length?'보이는 '+data.length+'줄 '+lbl+' 모두 체크됨 · 누르면 모두 해제'
+      :'보이는 '+data.length+'줄 중 '+n+'줄 체크됨 · 누르면 모두 체크');
+  });
 }
-function bulkCkAllToggle(){
-  const on=document.getElementById('bulkCkAll')?.checked;bulkCkBoxes().forEach(b=>b.checked=!!on);
-}
-function toggleBulkCk(ev){
-  const wrap=document.getElementById('bulkCk');if(!wrap)return;
-  const willOpen=!wrap.classList.contains('open');
-  document.querySelectorAll('.msel.open').forEach(m=>m.classList.remove('open'));
-  wrap.classList.toggle('open',willOpen);
-  if(willOpen){
-    const n=getFilteredData().length;
-    document.getElementById('bulkCkCnt').textContent=n;
-    document.getElementById('bulkCkSub').textContent=isFilterActive()
-      ?'지금 필터로 걸러진 줄에만 적용돼요.'
-      :'필터가 없어서 '+MONTHS[CM]+' 전체 줄에 적용돼요.';
-  }
-}
-document.addEventListener('click',e=>{const w=document.getElementById('bulkCk');if(w&&w.classList.contains('open')&&!w.contains(e.target))w.classList.remove('open');});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('bulkCk')?.classList.remove('open');});
-async function bulkSetDocs(val){
-  const keys=bulkCkBoxes().filter(b=>b.checked).map(b=>b.value);
-  if(!keys.length){toast('체크할 칸을 하나 이상 골라주세요.','err');return;}
-  const ids=new Set(getFilteredData().map(r=>r.id));
-  if(!ids.size){toast('보이는 줄이 없습니다.','err');return;}
-  const d=gc();let changed=0;
-  d.forEach(r=>{if(ids.has(r.id))keys.forEach(k=>{if(!!r[k]!==val)changed++;});});
-  const names=keys.map(k=>DOC_FLT_LABELS[k]).join(', ');
-  if(!changed){toast(val?'이미 모두 체크돼 있어요.':'이미 모두 해제돼 있어요.','ok');return;}
+async function colCkClick(ev,k){
+  ev.stopPropagation();ev.preventDefault();
+  const vis=getFilteredData();if(!vis.length)return;
+  const val=!vis.every(r=>r[k]);
+  const ids=new Set(vis.map(r=>r.id));
+  const d=gc();const changed=d.filter(r=>ids.has(r.id)&&!!r[k]!==val).length;
+  if(!changed)return;
+  const lbl=DOC_FLT_LABELS[k];
   const scope=isFilterActive()?'지금 보이는 '+ids.size+'줄':'필터 없이 '+MONTHS[CM]+' 전체 '+ids.size+'줄';
-  const msg=scope+'의 ['+names+'] 칸을 '+(val?'체크':'체크 해제')+'합니다.\n'
-    +(val?'새로 체크되는':'해제되는')+' 칸: '+changed+'개 (나머지는 이미 '+(val?'체크':'해제')+'된 상태)\n\n진행할까요?';
+  const msg=scope+'의 ['+lbl+'] 칸을 모두 '+(val?'체크':'해제')+'합니다.\n'
+    +(val?'새로 체크되는':'해제되는')+' 줄: '+changed+'줄\n\n진행할까요?';
   if(!confirm(msg))return;
-  d.forEach(r=>{if(ids.has(r.id))keys.forEach(k=>{r[k]=val;});});
+  d.forEach(r=>{if(ids.has(r.id))r[k]=val;});
   await sc2(d);renderTable();updateSidebar();renderTabs();
-  document.getElementById('bulkCk')?.classList.remove('open');
-  toast((val?'✅ ':'↩ ')+ids.size+'줄 '+names+' '+(val?'체크':'해제')+' 완료','ok');
+  toast((val?'✅ ':'↩ ')+changed+'줄 '+lbl+' '+(val?'체크':'해제')+' 완료','ok');
 }
 // ── 부가세포함 토글 ──
 const VAT_TOGGLE_KEY='kc_purchase_showvat_v1';
@@ -4295,6 +4254,7 @@ function renderTable(){
 
 // ══ 합계 푸터 ══
 function updateFooter(){
+  try{updateHeadChecks();}catch(e){console.error(e);}
   const data=getFilteredData(),all=gc();
   const total=data.reduce((s,r)=>s+r.amount,0);
   const totalQty=data.reduce((s,r)=>s+(Number(r.qty)||0),0);
@@ -5542,7 +5502,7 @@ window.editPrice=editPrice; window.savePrice=savePrice; window.unlockMasterSync=
 window.editDate=editDate; window.saveDate=saveDate;
 window.applyFilter=applyFilter; window.resetFilter=resetFilter;
 window.mselChange=mselChange; window.mselAll=mselAll; window.toggleMsel=toggleMsel; window.toggleVatCols=toggleVatCols;
-window.docFltSet=docFltSet; window.docFltClear=docFltClear; window.toggleBulkCk=toggleBulkCk; window.bulkCkSync=bulkCkSync; window.bulkCkAllToggle=bulkCkAllToggle; window.bulkSetDocs=bulkSetDocs;
+window.docFltSet=docFltSet; window.docFltClear=docFltClear; window.colCkClick=colCkClick;
 window.exportXLSX=exportXLSX; window.exportCSV=exportCSV;
 window.backupAll=backupAll; window.importData=importData;
 window.onMfSiteChange=onMfSiteChange; window.addMasterItem=addMasterItem;
