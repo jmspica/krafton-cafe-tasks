@@ -1531,7 +1531,15 @@ tr.sort-active { background:#fffbeb !important; }
 .doc-seg button.sel[data-v="off"]{background:#dc2626}
 .doc-flt-foot{border-top:1px solid #eef0f3;margin-top:6px;padding-top:6px;text-align:right}
 .doc-flt-foot button{border:0;background:none;color:#1a3a5c;font-size:11px;cursor:pointer;font-weight:700}
-.purchase-card thead th .col-ck{display:block;margin:3px auto 0;width:14px;height:14px;cursor:pointer;accent-color:#16a34a}
+.purchase-card thead th .col-ck{-webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;
+  margin:4px auto 0;width:22px;height:22px;border-radius:4px;border:1px solid #d1d5db;background:#f9fafb;cursor:pointer;
+  font-size:11px;font-weight:700;color:#ccc;transition:all .12s;padding:0}
+.purchase-card thead th .col-ck::after{content:"·"}
+.purchase-card thead th .col-ck:hover:not(:disabled){transform:scale(1.15)}
+.purchase-card thead th .col-ck:checked{background:#dcfce7;border-color:#86efac;color:#15803d}
+.purchase-card thead th .col-ck:checked::after{content:"✓"}
+.purchase-card thead th .col-ck:indeterminate{background:linear-gradient(to top,#dcfce7 50%,#f9fafb 50%);border-color:#86efac;color:#15803d}
+.purchase-card thead th .col-ck:indeterminate::after{content:"–"}
 .purchase-card thead th .col-ck:disabled{cursor:default;opacity:.4}
 /* 부가세포함 토글 */
 .purchase-card .vat-col{display:none}
