@@ -1531,16 +1531,18 @@ tr.sort-active { background:#fffbeb !important; }
 .doc-seg button.sel[data-v="off"]{background:#dc2626}
 .doc-flt-foot{border-top:1px solid #eef0f3;margin-top:6px;padding-top:6px;text-align:right}
 .doc-flt-foot button{border:0;background:none;color:#1a3a5c;font-size:11px;cursor:pointer;font-weight:700}
-.purchase-card thead th .col-ck{-webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;
+thead th .col-ck{-webkit-appearance:none;appearance:none;display:flex;align-items:center;justify-content:center;
   margin:4px auto 0;width:22px;height:22px;border-radius:4px;border:1px solid #d1d5db;background:#f9fafb;cursor:pointer;
   font-size:11px;font-weight:700;color:#ccc;transition:all .12s;padding:0}
-.purchase-card thead th .col-ck::after{content:"·"}
-.purchase-card thead th .col-ck:hover:not(:disabled){transform:scale(1.15)}
-.purchase-card thead th .col-ck:checked{background:#dcfce7;border-color:#86efac;color:#15803d}
-.purchase-card thead th .col-ck:checked::after{content:"✓"}
-.purchase-card thead th .col-ck:indeterminate{background:linear-gradient(to top,#dcfce7 50%,#f9fafb 50%);border-color:#86efac;color:#15803d}
-.purchase-card thead th .col-ck:indeterminate::after{content:"–"}
-.purchase-card thead th .col-ck:disabled{cursor:default;opacity:.4}
+thead th .col-ck::after{content:"·"}
+thead th .col-ck:hover:not(:disabled){transform:scale(1.15)}
+thead th .col-ck:checked{background:#dcfce7;border-color:#86efac;color:#15803d}
+thead th .col-ck:checked::after{content:"✓"}
+thead th .col-ck:indeterminate{background:linear-gradient(to top,#dcfce7 50%,#f9fafb 50%);border-color:#86efac;color:#15803d}
+thead th .col-ck:indeterminate::after{content:"–"}
+thead th .col-ck:disabled{cursor:default;opacity:.4}
+.ltbl-wrap thead th.lck-th{text-align:center}
+.ltbl-card:has(.msel.open){overflow:visible}
 /* 부가세포함 토글 */
 .purchase-card .vat-col{display:none}
 .purchase-card.show-vat .vat-col{display:table-cell}
@@ -2113,6 +2115,18 @@ tr.sort-active { background:#fffbeb !important; }
             <option value="비식재">비식재</option>
           </select>
           <div class="filter-divider"></div>
+          <label style="font-size:10px;font-weight:700;color:#666">서류</label>
+          <div class="msel" id="lflt_docs">
+            <button type="button" class="msel-btn" onclick="toggleMsel(event,'lflt_docs')" title="서류 칸별로 체크한 줄 / 안 한 줄만 보기"><span class="msel-txt">전체</span><span class="msel-caret">▾</span></button>
+            <div class="msel-pop doc-flt-pop">
+            <div class="doc-flt-row"><span class="doc-flt-lbl">세금계산서 발행</span><span class="doc-seg" data-k="taxIssued"><button type="button" data-v="" class="sel" onclick="ldocFltSet('taxIssued','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('taxIssued','on')">발행</button><button type="button" data-v="off" onclick="ldocFltSet('taxIssued','off')">미발행</button></span></div>
+            <div class="doc-flt-row"><span class="doc-flt-lbl">품의상신</span><span class="doc-seg" data-k="submitted"><button type="button" data-v="" class="sel" onclick="ldocFltSet('submitted','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('submitted','on')">체크</button><button type="button" data-v="off" onclick="ldocFltSet('submitted','off')">안 함</button></span></div>
+            <div class="doc-flt-row"><span class="doc-flt-lbl">결재완료</span><span class="doc-seg" data-k="approved"><button type="button" data-v="" class="sel" onclick="ldocFltSet('approved','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('approved','on')">체크</button><button type="button" data-v="off" onclick="ldocFltSet('approved','off')">안 함</button></span></div>
+            <div class="doc-flt-row"><span class="doc-flt-lbl">첨부</span><span class="doc-seg" data-k="attach"><button type="button" data-v="" class="sel" onclick="ldocFltSet('attach','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('attach','on')">있음</button><button type="button" data-v="off" onclick="ldocFltSet('attach','off')">없음</button></span></div>
+              <div class="doc-flt-foot"><button type="button" onclick="ldocFltClear()">모두 전체로</button></div>
+            </div>
+          </div>
+          <div class="filter-divider"></div>
           <label style="font-size:10px;font-weight:700;color:#666">검색</label>
           <input type="text" class="filter-input" id="lflt_text"
             placeholder="계정명 / 적요 / 가맹점" oninput="renderLedgerTable()">
@@ -2136,9 +2150,9 @@ tr.sort-active { background:#fffbeb !important; }
                 <th style="width:130px">세금계산서/법인카드</th>
                 <th style="width:80px">청구여부</th>
                 <th style="width:44px" title="영수증/거래내역서 첨부">첨부</th>
-                <th style="width:58px" title="세금계산서 발행 여부 (세금계산서 건만)">세금계산서<br>발행</th>
-                <th style="width:46px" title="품의 상신 여부">품의<br>상신</th>
-                <th style="width:46px" title="결재 완료 여부">결재<br>완료</th>
+                <th style="width:58px" class="lck-th" title="세금계산서 발행 여부 (세금계산서 건만)">세금계산서<br>발행<input type="checkbox" class="col-ck lcol-ck" data-lck="taxIssued" onclick="lcolCkClick(event,'taxIssued')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:46px" class="lck-th" title="품의 상신 여부">품의<br>상신<input type="checkbox" class="col-ck lcol-ck" data-lck="submitted" onclick="lcolCkClick(event,'submitted')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:46px" class="lck-th" title="결재 완료 여부">결재<br>완료<input type="checkbox" class="col-ck lcol-ck" data-lck="approved" onclick="lcolCkClick(event,'approved')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
                 <th style="width:36px">삭제</th>
               </tr>
             </thead>
@@ -5074,7 +5088,67 @@ function resetLedgerForm() {
 // ── 필터 ──
 function resetLedgerFilter() {
   ['lflt_gubun','lflt_text'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+  ldocFltReset();
   renderLedgerTable();
+}
+// ── 가계부 서류 필터 (세금계산서 발행·품의상신·결재완료·첨부) ──
+const LDOC_LABELS={taxIssued:'세금계산서 발행',submitted:'품의상신',approved:'결재완료',attach:'첨부'};
+const LDOC_ONOFF={taxIssued:['발행','미발행'],submitted:['✓','✗'],approved:['✓','✗'],attach:['있음','없음']};
+function ledgerHasAttach(r){return !!(r.attachments&&r.attachments.length);}
+function ldocVal(r,k){return k==='attach'?ledgerHasAttach(r):!!r[k];}
+function ldocApplies(r,k){return !(k==='taxIssued'&&r.paytype==='법인카드');} // 법인카드는 세금계산서 없음
+function ldocFltValues(){
+  return [...document.querySelectorAll('#lflt_docs .doc-seg')].map(seg=>{
+    const b=seg.querySelector('button.sel');const v=b?b.dataset.v:'';
+    return v?seg.dataset.k+':'+v:'';
+  }).filter(Boolean);
+}
+function ldocFltRefresh(){
+  const wrap=document.getElementById('lflt_docs');if(!wrap)return;
+  const names=ldocFltValues().map(x=>{const[k,v]=x.split(':');return LDOC_LABELS[k]+' '+LDOC_ONOFF[k][v==='on'?0:1];});
+  wrap.classList.toggle('on',names.length>0);
+  wrap.querySelector('.msel-txt').textContent=!names.length?'전체':names.length===1?names[0]:names[0]+' 외 '+(names.length-1);
+  wrap.querySelector('.msel-btn').title=names.length?names.join(', '):'서류 칸별로 체크한 줄 / 안 한 줄만 보기';
+}
+function ldocFltSet(k,v){
+  const seg=document.querySelector('#lflt_docs .doc-seg[data-k="'+k+'"]');if(!seg)return;
+  seg.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',b.dataset.v===v));
+  ldocFltRefresh();renderLedgerTable();
+}
+function ldocFltReset(){
+  document.querySelectorAll('#lflt_docs .doc-seg button').forEach(b=>b.classList.toggle('sel',b.dataset.v===''));
+  ldocFltRefresh();
+}
+function ldocFltClear(){ldocFltReset();renderLedgerTable();}
+// ── 가계부 열 머리 체크박스: 지금 보이는 줄 모두 체크 / 모두 해제 ──
+function updateLedgerHeadChecks(data){
+  document.querySelectorAll('.ltbl-wrap thead .lcol-ck').forEach(cb=>{
+    const k=cb.dataset.lck,rows=data.filter(r=>ldocApplies(r,k)),n=rows.filter(r=>r[k]).length;
+    cb.disabled=!rows.length;
+    cb.checked=!!rows.length&&n===rows.length;
+    cb.indeterminate=n>0&&n<rows.length;
+    const lbl=LDOC_LABELS[k],note=k==='taxIssued'?' (법인카드 건 제외)':'';
+    cb.title=!rows.length?'보이는 줄이 없습니다'
+      :(n===rows.length?'보이는 '+rows.length+'줄'+note+' '+lbl+' 모두 체크됨 · 누르면 모두 해제'
+      :'보이는 '+rows.length+'줄'+note+' 중 '+n+'줄 체크됨 · 누르면 모두 체크');
+  });
+}
+async function lcolCkClick(ev,k){
+  ev.stopPropagation();ev.preventDefault();
+  const vis=getLedgerFiltered().filter(r=>ldocApplies(r,k));if(!vis.length)return;
+  const val=!vis.every(r=>r[k]);
+  const ids=new Set(vis.map(r=>r.id));
+  const d=glc();const changed=d.filter(r=>ids.has(r.id)&&!!r[k]!==val).length;
+  if(!changed)return;
+  const lbl=LDOC_LABELS[k],note=k==='taxIssued'?' (법인카드 건 제외)':'';
+  const filtered=getLedgerFiltered().length<glc().length;
+  const scope=(filtered?'지금 보이는 ':'필터 없이 이 달 전체 ')+ids.size+'줄'+note;
+  const msg=scope+'의 ['+lbl+'] 칸을 모두 '+(val?'체크':'해제')+'합니다.\n'
+    +(val?'새로 체크되는':'해제되는')+' 줄: '+changed+'줄\n\n진행할까요?';
+  if(!confirm(msg))return;
+  d.forEach(r=>{if(ids.has(r.id))r[k]=val;});
+  await slc(d);renderLedgerTable();
+  toast((val?'✅ ':'↩ ')+changed+'줄 '+lbl+' '+(val?'체크':'해제')+' 완료','ok');
 }
 function getLedgerFiltered() {
   let data = glc();
@@ -5082,6 +5156,7 @@ function getLedgerFiltered() {
   const text  = (document.getElementById('lflt_text')?.value || '').trim();
   if (gubun) data = data.filter(r => r.gubun === gubun);
   if (text)  { const vs = hanVariants(text); data = data.filter(r => hanMatch(vs, r.account, r.desc, r.vendor)); }
+  ldocFltValues().forEach(x => { const [k,v] = x.split(':'); data = data.filter(r => ldocApplies(r,k) && (v==='on' ? ldocVal(r,k) : !ldocVal(r,k))); });
   return data;
 }
 
@@ -5226,6 +5301,7 @@ function renderLedgerTable() {
     <td class="lsum-val">₩ ${Math.round(sumAmt).toLocaleString()}</td>
     <td colspan="11"></td>`;
   tbody.appendChild(sumRow);
+  try { updateLedgerHeadChecks(data); } catch(e) { console.error(e); }
 }
 
 // ── 삭제 ──
@@ -5526,7 +5602,7 @@ window.resetLedgerFilter=resetLedgerFilter; window.exportLedgerXLSX=exportLedger
 window.setupLedgerRealtimeSync=setupLedgerRealtimeSync;
 window.syncBrandLedgerEntries=syncBrandLedgerEntries;
 window.toggleLedgerTaxFree=toggleLedgerTaxFree;
-window.toggleLedgerCk=toggleLedgerCk;
+window.toggleLedgerCk=toggleLedgerCk; window.ldocFltSet=ldocFltSet; window.ldocFltClear=ldocFltClear; window.lcolCkClick=lcolCkClick;
 window.setSanpumMonth=setSanpumMonth;
 window.calcAmt=calcAmt;
 window.resetPurchaseSort=resetPurchaseSort;
