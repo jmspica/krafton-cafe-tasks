@@ -7,24 +7,24 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg:#111214; --card:#1b1d21; --card2:#24272c; --line:#2e3238;
-    --tx:#e8eaed; --mu:#9aa0a6; --mu2:#6b7178;
-    --ok:#34d399; --okbg:rgba(52,211,153,.14); --warn:#fbbf24; --warnbg:rgba(251,191,36,.14);
-    --bad:#f87171; --badbg:rgba(248,113,113,.15); --info:#60a5fa; --infobg:rgba(96,165,250,.15);
-    --acc:#f59e0b; --ring:#33373e;
+    --bg:#f4f6f9; --card:#ffffff; --card2:#f6f8fb; --line:#e2e7ee;
+    --tx:#1f2937; --mu:#64748b; --mu2:#94a3b8; --navy:#1a3a5c;
+    --ok:#15803d; --okbg:#dcfce7; --warn:#b45309; --warnbg:#fef3c7;
+    --bad:#dc2626; --badbg:#fee2e2; --info:#1d4ed8; --infobg:#dbeafe;
+    --acc:#d97706; --ring:#e5e9f0;
   }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--tx); font-family:'Noto Sans KR', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size:13px; }
   a { color:var(--info); }
   .wrap { max-width:1180px; margin:0 auto; padding:20px 18px 40px; }
   .top { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
-  .top h1 { font-size:20px; margin:0; font-weight:700; }
+  .top h1 { font-size:20px; margin:0; font-weight:700; color:var(--navy); }
   .top .sub { color:var(--mu); font-size:12px; }
   .top .sp { flex:1; }
-  .top select, .top button { font:inherit; font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 11px; background:var(--card2); color:var(--tx); cursor:pointer; }
+  .top select, .top button { font:inherit; font-size:12px; border:1px solid var(--line); border-radius:8px; padding:7px 11px; background:var(--card); color:var(--tx); cursor:pointer; }
   .who { font-size:11px; color:var(--mu2); }
-  .card { background:var(--card); border-radius:16px; padding:18px 18px; margin-bottom:16px; }
-  .card h2 { font-size:15px; margin:0; font-weight:700; }
+  .card { background:var(--card); border:1px solid var(--line); box-shadow:0 1px 3px rgba(15,23,42,.04); border-radius:16px; padding:18px 18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0; font-weight:700; color:var(--navy); }
   .card-head { display:flex; align-items:baseline; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
   .card-head .r { margin-left:auto; color:var(--mu); font-size:11.5px; }
   .hint { color:var(--mu); font-size:11.5px; margin:-6px 0 12px; line-height:1.5; }
@@ -34,10 +34,10 @@
   .hero { display:grid; grid-template-columns:auto minmax(0,1fr); gap:20px; align-items:center; }
   @media (max-width:640px) { .hero { grid-template-columns:minmax(0,1fr); } }
   .dday .lbl { color:var(--mu); font-size:12px; }
-  .dday .big { font-size:42px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .dday .big { color:var(--navy); font-size:42px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
   .dday .d { color:var(--mu); font-size:12px; margin-top:2px; }
   .lead { font-size:14px; line-height:1.7; }
-  .lead b { color:var(--acc); font-weight:700; }
+  .lead b { color:var(--bad); font-weight:700; }
   .minis { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:10px; margin-top:14px; }
   .mini { background:var(--card2); border-radius:12px; padding:10px 12px; }
   .mini .l { color:var(--mu); font-size:11px; }
@@ -52,7 +52,7 @@
   .ringbox .st { font-size:11px; font-weight:700; margin-top:4px; }
   /* list rows */
   .rows { display:flex; flex-direction:column; gap:8px; }
-  .row { background:var(--card2); border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
+  .row { background:var(--card2); border:1px solid #edf1f5; border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
   .row .body { flex:1; min-width:0; }
   .row .t { font-weight:700; font-size:13px; }
   .row .m { color:var(--mu); font-size:11px; margin-top:2px; line-height:1.5; }
@@ -60,12 +60,12 @@
   .badge { display:inline-block; font-size:11px; font-weight:700; border-radius:999px; padding:3px 10px; white-space:nowrap; }
   .b-ok { background:var(--okbg); color:var(--ok); } .b-warn { background:var(--warnbg); color:var(--warn); }
   .b-bad { background:var(--badbg); color:var(--bad); } .b-info { background:var(--infobg); color:var(--info); }
-  .b-mute { background:#2b2e33; color:var(--mu); } .b-today { background:var(--acc); color:#111; }
+  .b-mute { background:#eef1f5; color:var(--mu); } .b-today { background:var(--navy); color:#fff; }
   .grp { color:var(--mu); font-size:11.5px; font-weight:700; margin:12px 2px 6px; }
   .grp:first-child { margin-top:0; }
-  .seg { display:inline-flex; background:var(--card2); border-radius:8px; padding:2px; }
+  .seg { display:inline-flex; background:#eef1f5; border-radius:8px; padding:2px; }
   .seg button { font:inherit; font-size:11px; border:0; background:none; padding:4px 10px; cursor:pointer; color:var(--mu); border-radius:6px; }
-  .seg button.sel { background:#3a3f46; color:var(--tx); }
+  .seg button.sel { background:var(--navy); color:#fff; }
   /* schedule */
   .sched { display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
   .sched input { width:17px; height:17px; accent-color:var(--ok); margin-top:2px; cursor:pointer; flex:0 0 auto; }
@@ -75,15 +75,12 @@
   .bars { display:flex; flex-direction:column; gap:10px; }
   .barrow { display:grid; grid-template-columns:84px minmax(0,1fr) 64px; gap:10px; align-items:center; font-size:12px; }
   .barrow .tr { height:8px; background:var(--ring); border-radius:99px; overflow:hidden; }
-  .barrow .tr i { display:block; height:100%; background:var(--info); border-radius:99px; }
+  .barrow .tr i { display:block; height:100%; background:var(--navy); border-radius:99px; }
   .barrow .tr i.full { background:var(--ok); }
   .barrow .n { text-align:right; color:var(--mu); font-variant-numeric:tabular-nums; }
   /* inputs */
-  .ifr { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:10px; }
-  .ifr label { display:block; color:var(--mu); font-size:11px; margin-bottom:4px; }
-  .ifr input { width:100%; font:inherit; font-size:14px; text-align:right; background:var(--card2); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-variant-numeric:tabular-nums; }
-  .btn { font:inherit; font-size:12px; border:0; background:var(--tx); color:#111; border-radius:8px; padding:7px 14px; cursor:pointer; font-weight:700; }
-  .btn.ghost { background:var(--card2); color:var(--tx); border:1px solid var(--line); font-weight:500; }
+  .btn { font:inherit; font-size:12px; border:0; background:var(--navy); color:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; font-weight:700; }
+  .btn.ghost { background:var(--card); color:var(--tx); border:1px solid var(--line); font-weight:500; }
   .addv { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center; }
   .addv input { font:inherit; font-size:12px; background:var(--card2); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:7px 10px; min-width:200px; }
   .note { color:var(--mu); font-size:11px; }
@@ -91,15 +88,15 @@
   .xbtn:hover { color:var(--bad); }
   .tbl { width:100%; border-collapse:collapse; font-size:12px; }
   .tbl th { text-align:left; color:var(--mu); font-weight:500; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  .tbl td { padding:7px 8px; border-bottom:1px solid #22252a; }
+  .tbl td { padding:7px 8px; border-bottom:1px solid #eef1f5; }
   .tbl td.num, .tbl th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .tblwrap { overflow-x:auto; }
   .err { background:var(--badbg); color:var(--bad); border-radius:10px; padding:10px 12px; margin-bottom:12px; }
   .empty { color:var(--mu); font-size:12px; padding:6px 2px; }
   /* login */
   #loginScreen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
-  .login-card { background:var(--card); border-radius:16px; padding:28px 26px; width:min(360px,100%); }
-  .login-card h1 { font-size:18px; margin:0 0 4px; }
+  .login-card { background:var(--card); border:1px solid var(--line); box-shadow:0 4px 20px rgba(0,0,0,.06); border-radius:16px; padding:28px 26px; width:min(360px,100%); }
+  .login-card h1 { font-size:18px; margin:0 0 4px; color:var(--navy); }
   .login-card p { font-size:12px; color:var(--mu); margin:0 0 18px; }
   .login-card label { display:block; font-size:11px; color:var(--mu); margin:10px 0 4px; }
   .login-card input { width:100%; font:inherit; font-size:13px; background:var(--card2); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:9px 10px; }
@@ -203,26 +200,15 @@
     </div>
   </div>
 
-  <!-- 아이프레시 -->
-  <div class="card" id="secIfresh">
-    <div class="card-head"><h2>이번 달 입고 금액</h2><span class="r" id="ifrAsOf"></span></div>
-    <p class="hint">아이프레시 입고내역 화면의 '식재 입고금액'·'비식품 입고금액'(카페 L781 · 라운지 L782). 컴퓨터가 켜져 있을 때 요청하시면 Claude가 조회해서 채울 수 있어요. 직접 넣어도 돼요.</p>
-    <form id="ifrForm">
-      <div class="ifr">
-        <div><label for="ifCafeF">카페 식재 (아이프레시)</label><input id="ifCafeF" inputmode="numeric" placeholder="0"></div>
-        <div><label for="ifCafeN">카페 비식품 (아이프레시)</label><input id="ifCafeN" inputmode="numeric" placeholder="0"></div>
-        <div><label for="ifLoungeF">라운지 식재 (아이프레시)</label><input id="ifLoungeF" inputmode="numeric" placeholder="0"></div>
-        <div><label for="ifLoungeN">라운지 비식품 (아이프레시)</label><input id="ifLoungeN" inputmode="numeric" placeholder="0"></div>
-      </div>
-      <div class="addv"><button class="btn" type="submit">저장</button><span class="note" id="ifrMsg"></span></div>
-    </form>
-    <div class="grp" style="margin-top:16px">관리대장 기준 합계 (부가세 제외)</div>
+  <!-- 관리대장 합계 -->
+  <div class="card" id="secTotals">
+    <div class="card-head"><h2>이번 달 관리대장 합계</h2><span class="r">부가세 제외</span></div>
     <div class="tblwrap"><table class="tbl" id="tblTotals"></table></div>
   </div>
 
   <details>
     <summary>이 현황판이 읽고 저장하는 것</summary>
-    <p class="note" style="line-height:1.7">읽는 것: 서초 관리대장의 현지구매·가계부(선택한 달과 지난 3개월). 저장하는 것: 마감 일정 체크, 직접 추가한 확인 거래처, 아이프레시 입고 금액 — 모두 관리대장과 따로 'closeBoard/seocho' 아래에 저장돼요. 투두이스트 할 일은 이 페이지에서 읽을 수 없어요.</p>
+    <p class="note" style="line-height:1.7">읽는 것: 서초 관리대장의 현지구매·가계부(선택한 달과 지난 3개월). 저장하는 것: 마감 일정 체크, 직접 추가한 확인 거래처 — 모두 관리대장과 따로 'closeBoard/seocho' 아래에 저장돼요. 투두이스트 할 일은 이 페이지에서 읽을 수 없어요.</p>
   </details>
 </div>
 
@@ -326,14 +312,13 @@ const pct = (a, b) => b ? Math.round(a * 100 / b) : null;
 const normV = s => String(s || '').replace(/\(주\)|㈜|주식회사|유한책임회사|유한회사|\(유\)|\s|[.,·_-]/g, '').toLowerCase();
 const brandOf = item => { const s = String(item || ''); const i = s.indexOf('_'); return i > 0 ? s.slice(0, i).trim() : ''; };
 const rowsOf = v => !v || typeof v !== 'object' ? [] : (Array.isArray(v) ? v : Object.values(v)).filter(r => r && typeof r === 'object');
-const numIn = s => { const n = Number(String(s || '').replace(/[^\d.-]/g, '')); return isFinite(n) ? n : 0; };
 
 // ══ 상태 ══════════════════════════════════════════════════════════════════
 let TODAY = kstToday();
 let SEL = null;
 let VFILTER = 'need';
 let DATA = null;      // { cur:{purchase,ledger}, prev:[{purchase,ledger}x3] }
-let DONE = {}, WATCH = {}, IFR = null;
+let DONE = {}, WATCH = {};
 
 function defaultMonth() {
   const [y, m, d] = TODAY.split('-').map(Number);
@@ -368,7 +353,7 @@ async function loadAll() {
     const prevP = [1, 2, 3].map(k => readMonth(...prevYM(y, m0, k)));
     const [cur, ...prev] = await Promise.all([readMonth(y, m0), ...prevP]);
     const opt = async (path, dflt) => { try { const s = await get(ref(db, path)); return s.val() || dflt; } catch { return dflt; } };
-    [DONE, WATCH, IFR] = await Promise.all([opt(`${BOARD}done/${mk}`, {}), opt(`${BOARD}watchVendors`, {}), opt(`${BOARD}ifresh/${mk}`, null)]);
+    [DONE, WATCH] = await Promise.all([opt(`${BOARD}done/${mk}`, {}), opt(`${BOARD}watchVendors`, {})]);
     DATA = { cur, prev };
     render();
   } catch (e) {
@@ -545,8 +530,8 @@ function render() {
       }).join('') + '</tbody>'
     : '<tbody><tr><td class="empty">모두 결재완료예요.</td></tr></tbody>';
 
-  // 입고 금액
-  renderIfresh(P, L);
+  // 관리대장 합계
+  renderTotals(P, L);
 }
 
 function renderVendors(vrows) {
@@ -594,18 +579,11 @@ function renderSchedule(sched) {
   $('schedCount').textContent = `${sched.filter(it => DONE[it.id]).length}/${sched.length} 체크`;
 }
 
-function renderIfresh(P, L) {
-  const f = IFR || {};
-  [['ifCafeF','cafeFood'],['ifCafeN','cafeNonFood'],['ifLoungeF','loungeFood'],['ifLoungeN','loungeNonFood']].forEach(([id, k]) => {
-    const el = $(id); if (document.activeElement !== el) el.value = f[k] ? won(f[k]) : '';
-  });
-  $('ifrAsOf').textContent = f.at ? `아이프레시 ${String(f.at).slice(5, 16).replace('T', ' ').replace('-', '/')} 입력${f.by ? ' · ' + f.by : ''}` : '아이프레시 금액 아직 없음';
+function renderTotals(P, L) {
   const sumP = g => P.filter(r => (r.gubun || '') === g).reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const sumL = g => L.filter(r => (r.gubun || '') === g).reduce((a, r) => a + (Number(r.amt) || 0), 0);
   const pOther = P.filter(r => !['카페','라운지'].includes(r.gubun || '')).reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const rows = [
-    ['아이프레시 카페 (식재+비식품)', (f.cafeFood || 0) + (f.cafeNonFood || 0), f.at ? '' : '미입력'],
-    ['아이프레시 라운지 (식재+비식품)', (f.loungeFood || 0) + (f.loungeNonFood || 0), f.at ? '' : '미입력'],
     ['현지구매 · 카페', sumP('카페'), ''],
     ['현지구매 · 라운지', sumP('라운지'), ''],
     ['현지구매 · 콜라보 등', pOther, ''],
@@ -636,12 +614,6 @@ $('addVendorForm').addEventListener('submit', async e => {
   const key = 'v' + Date.now().toString(36);
   try { await set(ref(db, `${BOARD}watchVendors/${key}`), { name:nm, at:new Date().toISOString() }); WATCH[key] = { name:nm }; $('addVendorName').value = ''; $('addVendorMsg').textContent = `'${nm}' 추가됨`; render(); }
   catch (err) { $('addVendorMsg').textContent = '저장하지 못했어요: ' + (err.message || err); }
-});
-$('ifrForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const v = { cafeFood:numIn($('ifCafeF').value), cafeNonFood:numIn($('ifCafeN').value), loungeFood:numIn($('ifLoungeF').value), loungeNonFood:numIn($('ifLoungeN').value), at:new Date().toISOString(), by:auth.currentUser?.email || '' };
-  try { await set(ref(db, `${BOARD}ifresh/${ymKey(SEL.y, SEL.m0)}`), v); IFR = v; $('ifrMsg').textContent = '저장됨'; render(); }
-  catch (err) { $('ifrMsg').textContent = '저장하지 못했어요: ' + (err.message || err); }
 });
 $('vendFilter').addEventListener('click', e => {
   const b = e.target.closest('button[data-v]'); if (!b) return;
