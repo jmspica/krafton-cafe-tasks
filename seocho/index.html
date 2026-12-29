@@ -2125,7 +2125,7 @@ thead th .col-ck:disabled{cursor:default;opacity:.4}
           <div class="msel" id="lflt_docs">
             <button type="button" class="msel-btn" onclick="toggleMsel(event,'lflt_docs')" title="서류 칸별로 체크한 줄 / 안 한 줄만 보기"><span class="msel-txt">전체</span><span class="msel-caret">▾</span></button>
             <div class="msel-pop doc-flt-pop">
-            <div class="doc-flt-row"><span class="doc-flt-lbl">세금계산서 발행</span><span class="doc-seg" data-k="taxIssued"><button type="button" data-v="" class="sel" onclick="ldocFltSet('taxIssued','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('taxIssued','on')">발행</button><button type="button" data-v="off" onclick="ldocFltSet('taxIssued','off')">미발행</button></span></div>
+            <div class="doc-flt-row"><span class="doc-flt-lbl">세금계산서·거래내역서</span><span class="doc-seg" data-k="taxIssued"><button type="button" data-v="" class="sel" onclick="ldocFltSet('taxIssued','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('taxIssued','on')">발행</button><button type="button" data-v="off" onclick="ldocFltSet('taxIssued','off')">미발행</button></span></div>
             <div class="doc-flt-row"><span class="doc-flt-lbl">품의상신</span><span class="doc-seg" data-k="submitted"><button type="button" data-v="" class="sel" onclick="ldocFltSet('submitted','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('submitted','on')">체크</button><button type="button" data-v="off" onclick="ldocFltSet('submitted','off')">안 함</button></span></div>
             <div class="doc-flt-row"><span class="doc-flt-lbl">결재완료</span><span class="doc-seg" data-k="approved"><button type="button" data-v="" class="sel" onclick="ldocFltSet('approved','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('approved','on')">체크</button><button type="button" data-v="off" onclick="ldocFltSet('approved','off')">안 함</button></span></div>
             <div class="doc-flt-row"><span class="doc-flt-lbl">첨부</span><span class="doc-seg" data-k="attach"><button type="button" data-v="" class="sel" onclick="ldocFltSet('attach','')">전체</button><button type="button" data-v="on" onclick="ldocFltSet('attach','on')">있음</button><button type="button" data-v="off" onclick="ldocFltSet('attach','off')">없음</button></span></div>
@@ -2156,7 +2156,7 @@ thead th .col-ck:disabled{cursor:default;opacity:.4}
                 <th style="width:130px">세금계산서/법인카드</th>
                 <th style="width:80px">청구여부</th>
                 <th style="width:44px" title="영수증/거래내역서 첨부">첨부</th>
-                <th style="width:58px" class="lck-th" title="세금계산서 발행 여부 (세금계산서 건만)">세금계산서<br>발행<input type="checkbox" class="col-ck lcol-ck" data-lck="taxIssued" onclick="lcolCkClick(event,'taxIssued')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
+                <th style="width:62px" class="lck-th" title="세금계산서 건은 세금계산서 발행, 법인카드 건은 거래내역서 받음 (현지구매 연동 브랜드는 현지구매 체크가 자동 반영)">세금계산서<br>·거래내역서<input type="checkbox" class="col-ck lcol-ck" data-lck="taxIssued" onclick="lcolCkClick(event,'taxIssued')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
                 <th style="width:46px" class="lck-th" title="품의 상신 여부">품의<br>상신<input type="checkbox" class="col-ck lcol-ck" data-lck="submitted" onclick="lcolCkClick(event,'submitted')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
                 <th style="width:46px" class="lck-th" title="결재 완료 여부">결재<br>완료<input type="checkbox" class="col-ck lcol-ck" data-lck="approved" onclick="lcolCkClick(event,'approved')" title="지금 보이는 줄을 모두 체크 / 모두 체크돼 있으면 모두 해제"></th>
                 <th style="width:36px">삭제</th>
@@ -3717,11 +3717,23 @@ async function syncBrandLedgerEntries(month) {
   const rule = autoSyncRule(month);
   const purchaseData = (localCache[month] || []).map(withMasterSync).filter(r => rule.allCats || (r.cat === '식재' && r.gubun !== '콜라보'));
   const sums = {};
-  rule.brands.forEach(b => sums[b] = 0);
+  const brandRows = {};   // 브랜드별 현지구매 줄 — 서류 체크를 가계부 자동 행에 반영할 때 씀
+  rule.brands.forEach(b => { sums[b] = 0; brandRows[b] = []; });
   purchaseData.forEach(r => {
     const b = extractBrand(r.item);
-    if (sums.hasOwnProperty(b)) sums[b] += r.amount;
+    if (sums.hasOwnProperty(b)) { sums[b] += r.amount; brandRows[b].push(r); }
   });
+  // 현지구매 서류 → 가계부 증빙 칸 연동 (한쪽 방향): 그 브랜드 현지구매 줄이 모두 체크되면 가계부 자동 행도 체크
+  //  · 세금계산서 건: 현지구매 '세금계산서' 칸 → 가계부 '세금계산서 발행'
+  //  · 법인카드 건:   현지구매 '거래내역서' 칸 → 가계부 '거래내역서 받음'
+  const syncDocs = (row, brand) => {
+    const rows = brandRows[brand] || [];
+    if (!row || !rows.length) return false;
+    if (row.paytype === '법인카드') {
+      if (!row.stmtOk && rows.every(x => x.d1)) { row.stmtOk = true; return true; }
+    } else if (!row.taxIssued && rows.every(x => x.d2)) { row.taxIssued = true; return true; }
+    return false;
+  };
 
   const data = ledgerCache[month] || [];
   let changed = false;
@@ -3748,6 +3760,7 @@ async function syncBrandLedgerEntries(month) {
           data[existingIdx] = { ...cur, amt: sum, vat, total, autoBrand: brand };
           changed = true;
         }
+        if (syncDocs(data[existingIdx], brand)) changed = true;
       } else {
         data.push({
           id, date: '', jijum: '서초',
@@ -3758,6 +3771,7 @@ async function syncBrandLedgerEntries(month) {
           paytype: '세금계산서', doc: '', billing: '',
           autoBrand: brand,
         });
+        syncDocs(data[data.length - 1], brand);
         changed = true;
       }
     } else if (existingIdx >= 0) {
@@ -5102,11 +5116,13 @@ function resetLedgerFilter() {
   renderLedgerTable();
 }
 // ── 가계부 서류 필터 (세금계산서 발행·품의상신·결재완료·첨부) ──
-const LDOC_LABELS={taxIssued:'세금계산서 발행',submitted:'품의상신',approved:'결재완료',attach:'첨부'};
-const LDOC_ONOFF={taxIssued:['발행','미발행'],submitted:['✓','✗'],approved:['✓','✗'],attach:['있음','없음']};
+const LDOC_LABELS={taxIssued:'세금계산서·거래내역서',submitted:'품의상신',approved:'결재완료',attach:'첨부'};
+// 증빙 칸: 세금계산서 건은 taxIssued(세금계산서 발행), 법인카드 건은 stmtOk(거래내역서 받음)
+function ldocKey(r,k){return k==='taxIssued'&&r.paytype==='법인카드'?'stmtOk':k;}
+const LDOC_ONOFF={taxIssued:['받음','안 받음'],submitted:['✓','✗'],approved:['✓','✗'],attach:['있음','없음']};
 function ledgerHasAttach(r){return !!(r.attachments&&r.attachments.length);}
-function ldocVal(r,k){return k==='attach'?ledgerHasAttach(r):!!r[k];}
-function ldocApplies(r,k){return !(k==='taxIssued'&&r.paytype==='법인카드');} // 법인카드는 세금계산서 없음
+function ldocVal(r,k){return k==='attach'?ledgerHasAttach(r):!!r[ldocKey(r,k)];}
+function ldocApplies(r,k){return true;} // 법인카드 건은 증빙 칸이 거래내역서
 function ldocFltValues(){
   return [...document.querySelectorAll('#lflt_docs .doc-seg')].map(seg=>{
     const b=seg.querySelector('button.sel');const v=b?b.dataset.v:'';
@@ -5133,11 +5149,11 @@ function ldocFltClear(){ldocFltReset();renderLedgerTable();}
 // ── 가계부 열 머리 체크박스: 지금 보이는 줄 모두 체크 / 모두 해제 ──
 function updateLedgerHeadChecks(data){
   document.querySelectorAll('.ltbl-wrap thead .lcol-ck').forEach(cb=>{
-    const k=cb.dataset.lck,rows=data.filter(r=>ldocApplies(r,k)),n=rows.filter(r=>r[k]).length;
+    const k=cb.dataset.lck,rows=data.filter(r=>ldocApplies(r,k)),n=rows.filter(r=>r[ldocKey(r,k)]).length;
     cb.disabled=!rows.length;
     cb.checked=!!rows.length&&n===rows.length;
     cb.indeterminate=n>0&&n<rows.length;
-    const lbl=LDOC_LABELS[k],note=k==='taxIssued'?' (법인카드 건 제외)':'';
+    const lbl=LDOC_LABELS[k],note='';
     cb.title=!rows.length?'보이는 줄이 없습니다'
       :(n===rows.length?'보이는 '+rows.length+'줄'+note+' '+lbl+' 모두 체크됨 · 누르면 모두 해제'
       :'보이는 '+rows.length+'줄'+note+' 중 '+n+'줄 체크됨 · 누르면 모두 체크');
@@ -5146,17 +5162,17 @@ function updateLedgerHeadChecks(data){
 async function lcolCkClick(ev,k){
   ev.stopPropagation();ev.preventDefault();
   const vis=getLedgerFiltered().filter(r=>ldocApplies(r,k));if(!vis.length)return;
-  const val=!vis.every(r=>r[k]);
+  const val=!vis.every(r=>r[ldocKey(r,k)]);
   const ids=new Set(vis.map(r=>r.id));
-  const d=glc();const changed=d.filter(r=>ids.has(r.id)&&!!r[k]!==val).length;
+  const d=glc();const changed=d.filter(r=>ids.has(r.id)&&!!r[ldocKey(r,k)]!==val).length;
   if(!changed)return;
-  const lbl=LDOC_LABELS[k],note=k==='taxIssued'?' (법인카드 건 제외)':'';
+  const lbl=LDOC_LABELS[k],note='';
   const filtered=getLedgerFiltered().length<glc().length;
   const scope=(filtered?'지금 보이는 ':'필터 없이 이 달 전체 ')+ids.size+'줄'+note;
   const msg=scope+'의 ['+lbl+'] 칸을 모두 '+(val?'체크':'해제')+'합니다.\n'
     +(val?'새로 체크되는':'해제되는')+' 줄: '+changed+'줄\n\n진행할까요?';
   if(!confirm(msg))return;
-  d.forEach(r=>{if(ids.has(r.id))r[k]=val;});
+  d.forEach(r=>{if(ids.has(r.id))r[ldocKey(r,k)]=val;});
   await slc(d);renderLedgerTable();
   toast((val?'✅ ':'↩ ')+changed+'줄 '+lbl+' '+(val?'체크':'해제')+' 완료','ok');
 }
@@ -5256,7 +5272,7 @@ function renderLedgerTable() {
         📎${(r.attachments&&r.attachments.length)?`<span class="attach-cnt">${r.attachments.length}</span>`:''}
       </button>
     </td>
-    <td class="lcenter">${r.paytype==='법인카드'?'<span style="color:#cbd5e1" title="법인카드 건은 세금계산서 없음">–</span>':`<button class="chk-btn ${r.taxIssued?'on':'off'}" title="${r.taxIssued?'세금계산서 발행됨 (클릭시 해제)':'세금계산서 발행 체크'}" onclick="toggleLedgerCk(${r.id},'taxIssued')">${r.taxIssued?'✓':'·'}</button>`}</td>
+    <td class="lcenter">${r.paytype==='법인카드'?`<button class="chk-btn ${r.stmtOk?'on':'off'}" title="${r.stmtOk?'거래내역서 받음 (클릭시 해제)':'법인카드 건 · 거래내역서 받음 체크'}" onclick="toggleLedgerCk(${r.id},'stmtOk')">${r.stmtOk?'✓':'·'}</button>`:`<button class="chk-btn ${r.taxIssued?'on':'off'}" title="${r.taxIssued?'세금계산서 발행됨 (클릭시 해제)':'세금계산서 발행 체크'}" onclick="toggleLedgerCk(${r.id},'taxIssued')">${r.taxIssued?'✓':'·'}</button>`}</td>
     <td class="lcenter"><button class="chk-btn ${r.submitted?'on':'off'}" title="${r.submitted?'품의상신 완료 (클릭시 해제)':'품의상신 체크'}" onclick="toggleLedgerCk(${r.id},'submitted')">${r.submitted?'✓':'·'}</button></td>
     <td class="lcenter"><button class="chk-btn ${r.approved?'on':'off'}" title="${r.approved?'결재 완료 (클릭시 해제)':'결재완료 체크'}" onclick="toggleLedgerCk(${r.id},'approved')">${r.approved?'✓':'·'}</button></td>
     <td class="lcenter"><button class="btn btn-danger btn-sm" onclick="delLedgerRow(${r.id})" style="padding:2px 6px">✕</button></td>
