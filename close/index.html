@@ -104,6 +104,9 @@
   .login-err { color:var(--bad); font-size:12px; margin-top:8px; min-height:16px; }
   .boot { padding:60px; text-align:center; color:var(--mu); }
   details summary { cursor:pointer; color:var(--mu); font-size:12px; }
+  /* 관리대장 안 '월마감 현황' 탭으로 열릴 때 (?embed=1): 매장 고정, 바깥 이동 버튼 숨김 */
+  body.embed #storeTabs, body.embed #ledgerLink, body.embed #btnLogout, body.embed #whoTxt { display:none !important; }
+  body.embed .wrap { padding-top:14px; }
 </style>
 </head>
 <body>
@@ -239,7 +242,8 @@ const STORES = [
   { id:'west',    name:'웨스트', p:'stores/west/' },
   { id:'pangyo',  name:'판교',   p:'stores/pangyo/' },
 ];
-const _qs = new URLSearchParams(location.search).get('store');
+const _qp = new URLSearchParams(location.search), _qs = _qp.get('store');
+if (_qp.get('embed') === '1') document.body.classList.add('embed');
 let STORE = STORES.find(s => s.id === _qs) || STORES[0];
 let BOARD = `closeBoard/${STORE.id}/`;                     // 현황판 전용 저장 위치 (매장별)
 const CK = [['d1','거래내역서'],['d2','세금계산서'],['d3','품의작성'],['d4','결재완료'],['d5','출고처리']];
@@ -654,7 +658,7 @@ function applyStore() {
 $('storeTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-store]'); if (!b || b.dataset.store === STORE.id) return;
   STORE = STORES.find(s => s.id === b.dataset.store);
-  history.replaceState(null, '', `?store=${STORE.id}`);
+  history.replaceState(null, '', `?store=${STORE.id}${document.body.classList.contains('embed') ? '&embed=1' : ''}`);
   applyStore(); DATA = null; loadAll();
 });
 applyStore();

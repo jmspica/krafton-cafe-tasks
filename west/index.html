@@ -1641,7 +1641,12 @@ thead th .col-ck:disabled{cursor:default;opacity:.4}
   <button class="page-tab-btn" id="ptbMaster" onclick="switchPage('master')">🗂️ 마스터 관리</button>
   <button class="page-tab-btn" id="ptbLedger" onclick="switchPage('ledger')">📒 가계부</button>
   <button class="page-tab-btn" id="ptbSanpum" onclick="switchPage('sanpum')">📋 사전품의</button>
-  <a class="page-tab-btn" id="ptbClose" href="../close/?store=west" style="text-decoration:none" title="이 매장 월마감 현황판">📊 월마감 현황</a>
+  <button class="page-tab-btn" id="ptbClose" onclick="switchPage('close')">📊 월마감 현황</button>
+</div>
+
+<!-- ══ 월마감 현황 페이지 (close/ 현황판을 이 매장 기준으로 안에 띄움) ══ -->
+<div class="app-page" id="appClose" style="height:calc(100vh - 54px - 40px)">
+  <iframe id="closeFrame" title="월마감 현황" style="border:0;width:100%;flex:1;min-height:calc(100vh - 94px);background:#f4f6f9"></iframe>
 </div>
 
 <!-- ══ 현지구매 입력 페이지 ══ -->
@@ -3776,6 +3781,10 @@ function switchPage(page) {
   const iM = page==='master';
   const iL = page==='ledger';
   const iS = page==='sanpum';
+  const iC = page==='close';
+  document.getElementById('appClose').classList.toggle('active', iC);
+  document.getElementById('ptbClose').classList.toggle('active', iC);
+  if(iC) document.getElementById('closeFrame').src = '../close/?store=' + STORE_ID + '&embed=1';   // 열 때마다 새로 읽음
   document.getElementById('appPurchase').classList.toggle('active', iP);
   document.getElementById('appMaster').classList.toggle('active', iM);
   document.getElementById('appLedger').classList.toggle('active', iL);
