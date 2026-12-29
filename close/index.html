@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>📋 서초 월마감 현황판</title>
+<title>📋 월마감 현황판</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -112,7 +112,7 @@
 
 <div id="loginScreen" style="display:none">
   <form class="login-card" id="loginForm">
-    <h1>📋 서초 월마감 현황판</h1>
+    <h1>📋 월마감 현황판</h1>
     <p>관리대장과 같은 계정으로 로그인해 주세요</p>
     <label for="lgEmail">이메일</label>
     <input type="email" id="lgEmail" autocomplete="username" required>
@@ -126,13 +126,14 @@
 <div id="app" class="wrap" style="display:none">
   <div class="top">
     <div>
-      <h1>📋 서초 월마감 현황판</h1>
+      <h1 id="pageTitle">📋 월마감 현황판</h1>
       <div class="sub">관리대장(현지구매·가계부)을 읽어서 보여줘요 · 관리대장 데이터는 고치지 않아요</div>
     </div>
+    <span class="seg" id="storeTabs" role="tablist" aria-label="매장"></span>
     <span class="sp"></span>
     <select id="selMonth" aria-label="마감 월"></select>
     <button id="btnReload" type="button">↻ 새로고침</button>
-    <a href="../seocho/" style="font-size:12px">서초 관리대장 ↗</a>
+    <a id="ledgerLink" href="../seocho/" style="font-size:12px">관리대장 ↗</a>
     <span class="who" id="whoTxt"></span>
     <button id="btnLogout" type="button">로그아웃</button>
   </div>
@@ -208,7 +209,7 @@
 
   <details>
     <summary>이 현황판이 읽고 저장하는 것</summary>
-    <p class="note" style="line-height:1.7">읽는 것: 서초 관리대장의 현지구매·가계부(선택한 달과 지난 3개월). 저장하는 것: 마감 일정 체크, 직접 추가한 확인 거래처 — 모두 관리대장과 따로 'closeBoard/seocho' 아래에 저장돼요. 투두이스트 할 일은 이 페이지에서 읽을 수 없어요.</p>
+    <p class="note" style="line-height:1.7">읽는 것: 고른 매장 관리대장의 현지구매·가계부(선택한 달과 지난 3개월). 읽는 것은 고른 매장 것만이고, 저장하는 것(마감 일정 체크, 직접 추가한 확인 거래처)도 매장별로 관리대장과 따로 'closeBoard/매장' 아래에 저장돼요. 투두이스트 할 일은 이 페이지에서 읽을 수 없어요.</p>
   </details>
 </div>
 
@@ -231,8 +232,16 @@ const db = getDatabase(app);
 const auth = getAuth(app);
 
 // ══ 설정 ══════════════════════════════════════════════════════════════════
-const STORE = { id:'seocho', name:'서초', p:'' };       // 서초 관리대장 데이터 위치 (루트)
-const BOARD = 'closeBoard/seocho/';                       // 현황판 전용 저장 위치
+// 매장 — 주소 ?store=yeoksam 처럼 고름 (기본 서초). 마감 일정은 같고, 현황은 매장별 관리대장 기준
+const STORES = [
+  { id:'seocho',  name:'서초',   p:'' },
+  { id:'yeoksam', name:'역삼',   p:'stores/yeoksam/' },
+  { id:'west',    name:'웨스트', p:'stores/west/' },
+  { id:'pangyo',  name:'판교',   p:'stores/pangyo/' },
+];
+const _qs = new URLSearchParams(location.search).get('store');
+let STORE = STORES.find(s => s.id === _qs) || STORES[0];
+let BOARD = `closeBoard/${STORE.id}/`;                     // 현황판 전용 저장 위치 (매장별)
 const CK = [['d1','거래내역서'],['d2','세금계산서'],['d3','품의작성'],['d4','결재완료'],['d5','출고처리']];
 
 // 고정 거래처 — group: 식재(현지구매→가계부 월합 세금계산서) / 비식재 / 법인카드 / 확인
@@ -265,8 +274,8 @@ const FIXED_VENDORS = [
   { name:'스포티파이',     group:'법인카드', aliases:['스포티파이'], note:'매장 BGM' },
   { name:'SKT',            group:'법인카드', aliases:['SKT'], note:'단말기 이용료' },
   // 이번 달 따로 확인
-  { name:'이든씨앤디',     group:'확인', aliases:['이든씨앤디'], note:'하부장 수선공사' },
-  { name:'더정진',         group:'확인', aliases:['더정진'], note:'정수 필터' },
+  { name:'이든씨앤디',     group:'확인', aliases:['이든씨앤디'], note:'하부장 수선공사', stores:['seocho'] },
+  { name:'더정진',         group:'확인', aliases:['더정진'], note:'정수 필터', stores:['seocho'] },
 ];
 const GROUP_ORDER = ['식재', '비식재', '법인카드', '확인', '직접 추가', '자동 감지'];
 
@@ -345,7 +354,9 @@ async function readMonth(y, m0) {
   ]);
   return { purchase: rowsOf(p.val()).filter(r => r.item), ledger: rowsOf(l.val()).filter(r => r.id) };
 }
+let LOAD_SEQ = 0;
 async function loadAll() {
+  const seq = ++LOAD_SEQ;
   $('errBox').innerHTML = '';
   $('lead').textContent = '불러오는 중…';
   const { y, m0 } = SEL, mk = ymKey(y, m0);
@@ -354,6 +365,7 @@ async function loadAll() {
     const [cur, ...prev] = await Promise.all([readMonth(y, m0), ...prevP]);
     const opt = async (path, dflt) => { try { const s = await get(ref(db, path)); return s.val() || dflt; } catch { return dflt; } };
     [DONE, WATCH] = await Promise.all([opt(`${BOARD}done/${mk}`, {}), opt(`${BOARD}watchVendors`, {})]);
+    if (seq !== LOAD_SEQ) return;          // 그사이 매장·달이 바뀜
     DATA = { cur, prev };
     render();
   } catch (e) {
@@ -365,7 +377,7 @@ async function loadAll() {
 
 // ══ 거래처 묶기 ═══════════════════════════════════════════════════════════
 function vendorList() {
-  const list = FIXED_VENDORS.map(v => ({ ...v }));
+  const list = FIXED_VENDORS.filter(v => !v.stores || v.stores.includes(STORE.id)).map(v => ({ ...v }));
   Object.entries(WATCH).forEach(([key, w]) => {
     if (!w || !w.name) return;
     const n = normV(w.name);
@@ -443,7 +455,7 @@ function vendorRows() {
 const ringSVG = (p, color) => {
   const r = 40, c = 2 * Math.PI * r, v = p == null ? 0 : Math.max(0, Math.min(100, p));
   return `<svg viewBox="0 0 96 96" role="img" aria-label="${p == null ? '자료 없음' : p + '%'}"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--ring)" stroke-width="8"/>` +
-    `<circle cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>` +
+    (v > 0 ? `<circle cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>` : '') +
     `<text x="48" y="54" text-anchor="middle" fill="var(--tx)" font-size="19" font-weight="700" font-family="inherit">${p == null ? '—' : p + '%'}</text></svg>`;
 };
 const toneColor = p => p == null ? 'var(--ring)' : p >= 100 ? 'var(--ok)' : p >= 70 ? 'var(--info)' : p >= 40 ? 'var(--warn)' : 'var(--bad)';
@@ -630,6 +642,22 @@ $('loginForm').addEventListener('submit', async e => {
   catch { $('lgErr').textContent = '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.'; }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && kstToday() !== TODAY) render(); });
+
+function applyStore() {
+  BOARD = `closeBoard/${STORE.id}/`;
+  $('pageTitle').textContent = `📋 ${STORE.name} 월마감 현황판`;
+  document.title = `📋 ${STORE.name} 월마감 현황판`;
+  $('ledgerLink').textContent = `${STORE.name} 관리대장 ↗`;
+  $('ledgerLink').href = `../${STORE.id}/`;
+  $('storeTabs').innerHTML = STORES.map(s => `<button type="button" role="tab" data-store="${s.id}" class="${s.id === STORE.id ? 'sel' : ''}" aria-selected="${s.id === STORE.id}">${s.name}</button>`).join('');
+}
+$('storeTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-store]'); if (!b || b.dataset.store === STORE.id) return;
+  STORE = STORES.find(s => s.id === b.dataset.store);
+  history.replaceState(null, '', `?store=${STORE.id}`);
+  applyStore(); DATA = null; loadAll();
+});
+applyStore();
 
 onAuthStateChanged(auth, user => {
   $('boot').style.display = 'none';
