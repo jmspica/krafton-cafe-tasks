@@ -3232,16 +3232,16 @@ function getDefaultSortedPurchase(data) {
   });
 }
 
-// 가계부 브랜드 묶음: 기본 순서는 그대로 두고, 같은 가맹점명(브랜드)끼리 붙여서 보여줌
-// 브랜드 묶음은 그 브랜드가 기본 순서에서 처음 나오는 자리에 옴. 가맹점명이 비어 있거나 하단 고정비면 제자리.
+// 가계부 묶음: 계정명 → 가맹점명(업체명). 계정 순서는 정해진 목록(TAX_ORDER/CARD_ORDER), 목록에 없는 계정은 그 뒤 가나다순.
+// 같은 계정 안에서 같은 가맹점끼리 붙이고, 가맹점 묶음은 그 계정 안에서 가장 이른 날짜 자리에 옴. 가맹점명이 비어 있거나 하단 고정비면 제자리.
 const LEDGER_FIXED_BOTTOM = ['sqi','cardfee','tax','itsvc','copier'];
 function ledgerBrandKey(r) {
   if (LEDGER_FIXED_BOTTOM.includes(r.fixedKey)) return null;
   const v = String(r.autoBrand || r.vendor || '')
     .replace(/\(주\)|㈜|주식회사/g, '').replace(/\s+/g, '').toLowerCase();
   if (!v || v === '-') return null;
-  // 식재와 비식재는 서로 섞지 않음: 같은 가맹점이라도 식재는 식재끼리, 비식재는 비식재끼리만 묶음
-  return (r.account === '식재' ? '식재|' : '비식재|') + v;
+  // 계정명을 넘어서 묶지 않음: 같은 가맹점이라도 계정이 다르면 각 계정 안에서만 묶음 (식재·비식재도 자연히 안 섞임)
+  return String(r.account || '') + '|' + v;
 }
 function clusterLedgerByBrand(arr) {
   const first = new Map();
@@ -3266,6 +3266,7 @@ function getDefaultSortedLedger(data) {
     if(aB!==bB) return aB-bB;
     const ra=getAccRank(order,a.account), rb=getAccRank(order,b.account);
     if(ra!==rb) return ra-rb;
+    if(ra===order.length){ const ac=String(a.account||'').localeCompare(String(b.account||''),'ko'); if(ac) return ac; }
     return (a.date||'').localeCompare(b.date||'');
   });
   return [...clusterLedgerByBrand(sortGrp(data.filter(r=>r.paytype!=='법인카드'),TAX_ORDER)),
@@ -5243,6 +5244,8 @@ function renderLedgerTable() {
     const ra = getAccountRank(order, a.account);
     const rb = getAccountRank(order, b.account);
     if (ra !== rb) return ra - rb;
+    // 목록에 없는 계정끼리는 가나다순으로 모아서 계정이 섞이지 않게
+    if (ra === order.length) { const ac = String(a.account||'').localeCompare(String(b.account||''),'ko'); if (ac) return ac; }
 
     // 같은 계정 내에서는 날짜순
     return (a.date||'').localeCompare(b.date||'');
@@ -5422,6 +5425,7 @@ function exportLedgerXLSX() {
     const ra = getAccRankX(order, a.account);
     const rb = getAccRankX(order, b.account);
     if (ra !== rb) return ra - rb;
+    if (ra === order.length) { const ac = String(a.account||'').localeCompare(String(b.account||''),'ko'); if (ac) return ac; }
     return (a.date||'').localeCompare(b.date||'');
   });
 
