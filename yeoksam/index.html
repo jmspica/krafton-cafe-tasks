@@ -1501,6 +1501,14 @@ tr.sort-active { background:#fffbeb !important; }
   .purchase-card thead th{position:sticky;top:0;z-index:20;background:#f0f4f8;
     box-shadow:inset 0 -2px 0 #c5ced8, inset 0 1px 0 #d0d7de}
 }
+/* 가계부 표: 머리줄 틀고정 (오른쪽 화면 .ledger-content가 스크롤될 때 표 머리줄이 위에 붙어 있음) */
+@media (min-width:769px){
+  .ltbl-card{overflow:visible;min-width:100%;width:fit-content}
+  .ltbl-card>.ltbl-header{border-radius:8px 8px 0 0}
+  .ltbl-card .ltbl-wrap{overflow:visible}
+  .ltbl-card .ltbl-wrap thead th{position:sticky;top:0;z-index:20;background:#f0f4f8;
+    box-shadow:inset 0 -2px 0 #c5ced8, inset 0 1px 0 #d0d7de}
+}
 /* 다중선택 필터 */
 .msel{position:relative;display:inline-block}
 .msel-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-width:90px;max-width:190px;
