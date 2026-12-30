@@ -45,9 +45,9 @@
   .mini .v { color:var(--navy); } .mini.warn .v { color:var(--warn); } .mini.ok .v { color:var(--ok); }
   /* rings */
   .rings { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:14px; }
-  .ringbox { text-align:center; padding:6px 4px; }
+  .ringbox { text-align:center; padding:14px 8px 12px; border-radius:14px; background:var(--tint,#f6f8fb); }
   .ringbox svg { width:96px; height:96px; display:block; margin:0 auto 8px; }
-  .ringbox .nm { font-weight:700; font-size:13px; }
+  .ringbox .nm { font-weight:700; font-size:13px; color:var(--hue,var(--tx)); }
   .ringbox .ds { color:var(--mu); font-size:11px; margin-top:3px; line-height:1.5; }
   .ringbox .st { font-size:11px; font-weight:700; margin-top:4px; }
   /* list rows */
@@ -459,11 +459,11 @@ function vendorRows() {
 }
 
 // ══ 그리기 ════════════════════════════════════════════════════════════════
-const ringSVG = (p, color) => {
+const ringSVG = (p, color, track = 'var(--ring)') => {
   const r = 40, c = 2 * Math.PI * r, v = p == null ? 0 : Math.max(0, Math.min(100, p));
-  return `<svg viewBox="0 0 96 96" role="img" aria-label="${p == null ? '자료 없음' : p + '%'}"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--ring)" stroke-width="8"/>` +
+  return `<svg viewBox="0 0 96 96" role="img" aria-label="${p == null ? '자료 없음' : p + '%'}"><circle cx="48" cy="48" r="${r}" fill="none" stroke="${track}" stroke-width="8"/>` +
     (v > 0 ? `<circle cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 48 48)"/>` : '') +
-    `<text x="48" y="54" text-anchor="middle" fill="var(--tx)" font-size="19" font-weight="700" font-family="inherit">${p == null ? '—' : p + '%'}</text></svg>`;
+    `<text x="48" y="54" text-anchor="middle" fill="${p == null ? 'var(--mu)' : color}" font-size="19" font-weight="700" font-family="inherit">${p == null ? '—' : p + '%'}</text></svg>`;
 };
 const toneColor = p => p == null ? 'var(--ring)' : p >= 100 ? 'var(--ok)' : 'var(--navy)';
 const barRow = (lbl, a, b) => {
@@ -520,7 +520,14 @@ function render() {
 
   // 단계 링
   const sP = pct(schedDone, sched.length), pP = pct(pDone, P.length * CK.length), lP = pct(lDone, lTot), vP = pct(vDone, active.length);
-  const ring = (nm, p, ds, st) => `<div class="ringbox">${ringSVG(p, toneColor(p))}<div class="nm">${esc(nm)}</div><div class="ds">${esc(ds)}</div><div class="st" style="color:${/지연/.test(st) ? 'var(--warn)' : 'var(--mu)'}">${esc(st)}</div></div>`;
+  // 게이지마다 고유 색 (100%면 초록) — 일정 파랑 · 현지구매 청록 · 가계부 보라 · 거래처 호박
+  const HUES = [['#2563eb','#dbeafe','#f3f7ff'], ['#0d9488','#ccfbf1','#f0fbf9'], ['#7c3aed','#ede9fe','#f7f5ff'], ['#d97706','#fdecc8','#fffaf0']];
+  let hi = 0;
+  const ring = (nm, p, ds, st) => {
+    const [hue, track, tint] = HUES[hi++ % HUES.length];
+    const col = p != null && p >= 100 ? 'var(--ok)' : hue;
+    return `<div class="ringbox" style="--hue:${hue};--tint:${tint}">${ringSVG(p, col, track)}<div class="nm">${esc(nm)}</div><div class="ds">${esc(ds)}</div><div class="st" style="color:${/지연/.test(st) ? 'var(--warn)' : 'var(--mu)'}">${esc(st)}</div></div>`;
+  };
   $('rings').innerHTML = [
     ring('① 마감 일정', sP, sched.length ? `공지 ${sched.length}건 중 ${schedDone}건 체크` : '이 달 공지 일정 없음', late.length ? `지연 ${late.length}건` : sched.length ? '지연 없음' : ''),
     ring('② 현지구매 서류', pP, `${P.length}건 × 5칸 (거래내역서~출고처리)`, P.length ? `${pDone}/${P.length * CK.length}칸` : '이 달 등록 없음'),
