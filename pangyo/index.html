@@ -235,6 +235,9 @@ tbody td.code{font-family:monospace;font-size:12px;color:#666;text-align:center}
   outline:none; border-color:#1a3a5c; box-shadow:0 0 0 2px rgba(26,58,92,.08);
 }
 
+/* 마스터 상품코드 칸: 누르면 바로 수정 */
+.mcode-cell{cursor:pointer;text-decoration:underline dotted #9ca3af;text-underline-offset:3px}
+.mcode-cell:hover{background:#eff6ff;color:#1d4ed8!important}
 /* 마스터 테이블 */
 .master-tbl-card {
   background:#fff; border:1px solid #dde3ea; border-radius:8px;
@@ -4521,7 +4524,7 @@ function renderMasterTable(query){
     return `<tr id="mrow_${origIdx}" data-uid="${m.uid||''}">
       <td style="text-align:center;color:#aaa;font-size:11px">${i+1}</td>
       <td><span class="mcat mcat-${m.cat}">${m.cat}</span><div style="font-size:10px;margin-top:2px;text-align:center;${m.gubun==='콜라보'?'color:#c2410c;font-weight:700':'color:#888'}">${m.gubun||''}</div></td>
-      <td style="font-family:monospace;font-size:11px;text-align:center;color:${m.code?'#444':'#e53e3e'}">${m.code||'미등록'}</td>
+      <td class="mcode-cell" style="font-family:monospace;font-size:11px;text-align:center;color:${m.code?'#444':'#e53e3e'}" onclick="editMasterRowFocus(${origIdx},'code')" title="클릭하여 이 품목 수정">${m.code||'미등록'}</td>
       <td style="font-weight:500">${m.item}</td>
       <td style="text-align:center;color:#666">${m.unit||''}</td>
       <td style="text-align:right;font-family:monospace;font-weight:600">${m.price?(Number.isInteger(m.price)?m.price.toLocaleString():m.price.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:4}))+'원':'—'}</td>
@@ -4541,6 +4544,12 @@ function masterIdx(idx){
   const u=document.getElementById('mrow_'+idx)?.dataset.uid;
   if(!u)return masterData[idx]?idx:-1;
   return masterData.findIndex(m=>m.uid===u);
+}
+// 상품코드 칸을 누르면 바로 그 품목 수정 화면을 열고 코드 입력칸에 커서를 둠 (2026-12-31)
+function editMasterRowFocus(idx,field){
+  editMasterRow(idx);
+  const el=document.getElementById(`ei_${field}_${idx}`);
+  if(el){el.focus();el.select();}
 }
 function editMasterRow(idx){
   const m=masterData[idx];const row=document.getElementById('mrow_'+idx);if(!row)return;
